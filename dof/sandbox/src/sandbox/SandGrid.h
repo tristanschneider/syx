@@ -76,6 +76,9 @@ typedef struct sbx_SandGridInsertOps sbx_SandGridInsertOps;
 
 //Allocates a block of memory that can be freed with the provided allocator
 sbx_SandGrid* sbx_SandGrid_ctor(std_Allocator* alloc, sbx_SandGridConfig config);
+//Writes the required size to `sizeInOut` and copies src to dst if input size was big enough and dst is provided
+void sbx_SandGrid_copy(const sbx_SandGrid* src, sbx_SandGrid* dst, size_t* sizeInOut);
+size_t sbx_SandGrid_sizeBytes(const sbx_SandGrid* grid);
 
 bool sbx_SandGrid_insert(const sbx_SandGridInsertOps* ops);
 

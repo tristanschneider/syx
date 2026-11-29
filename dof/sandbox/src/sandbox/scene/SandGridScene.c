@@ -16,6 +16,7 @@
 #include <sandbox/SandGrid.h>
 #include <sandbox/ui/TimeControlUI.h>
 #include <sandbox/SandGridImpulse.h>
+#include <sandbox/SandGridHistory.h>
 
 struct sbx_SelectedGrain {
   sbx_SandQueryResult query;
@@ -66,6 +67,7 @@ struct sbx_SandGridScene {
   sbx_InteractMode interact;
   clm_vec2 lastMouse;
   struct sbx_SandGridDiagnostics diagnostics;
+  struct sbx_SandGridHistory* history;
 };
 typedef struct sbx_SandGridScene sbx_SandGridScene;
 
@@ -110,6 +112,8 @@ void sbx_SandGridScene_init(sbx_SceneInitArgs* args) {
   };
   self->sandGrid = sbx_createSandGrid(self->sandGrid, self->alloc, self->config);
 
+  self->history = sbx_SandGridHistory_ctor(self->sandGrid, 100, self->alloc);
+
   clm_transform25 rt = clm_transform25_identity();
   //Big enough to fill the screen, offset it centered in the screen, undoing the corner origin in the model above.
   rt.scale = clm_vec2_ctor(10, 10);
@@ -153,6 +157,10 @@ void sbx_SandGridScene_dtor(sbx_SceneDtorArgs* args) {
   if(self->renderable.data) {
     sbx_Renderer_destroyRenderable(args->renderer, self->renderable);
   }
+  if(self->history) {
+    sbx_SandGridHistory_dtor(self->history, self->alloc);
+  }
+  sbx_SandGridDiagnosticsImpl_dtor(&self->diagnostics, self->alloc, args->renderer);
 
   std_Allocator_dealloc(self->alloc, self);
 }
@@ -304,7 +312,12 @@ void sbx_SandGridScene_event(sbx_SceneEventArgs* args) {
 }
 
 void sbx_SandGridScene_integrate(sbx_SandGridScene* scene) {
+  sbx_SandGridHistory_push(scene->history, scene->sandGrid);
   sbx_SandGrid_integrate(scene->sandGrid, scene->timeControl.timePerTick);
+}
+
+void sbx_SandGridScene_stepBack(sbx_SandGridScene* scene) {
+  sbx_SandGridHistory_pop(scene->history, scene->sandGrid);
 }
 
 void sbx_SandGridScene_reset(sbx_SandGridScene* scene) {
@@ -379,9 +392,14 @@ void sbx_SandGridScene_frame(sbx_SceneFrameArgs* args) {
     nk_slider_float(ctx, 0.108f, &scene->diagnostics.lineThickness, 0.5f, 0.008f);
   }
 
+  scene->timeControl.canStepBack = sbx_SandGridHistory_size(scene->history) != 0;
   sbx_TimeControlUpdate update = sbx_TimeControlUI_tryUpdate(&scene->timeControl);
-  if(update.tick) {
+  if(update.tick > 0) {
     sbx_SandGridScene_integrate(scene);
+    shouldDraw = true;
+  }
+  else if(update.tick < 0) {
+    sbx_SandGridScene_stepBack(scene);
     shouldDraw = true;
   }
   if(update.reset) {

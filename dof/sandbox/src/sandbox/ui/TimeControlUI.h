@@ -1,6 +1,7 @@
 #pragma once
 
 #include <stdbool.h>
+#include <stdint.h>
 
 struct nk_context;
 
@@ -12,11 +13,12 @@ struct sbx_TimeControlUI {
   //If the user selected play, meaning time will accumulate until the user pauses.
   bool isPlaying;
   bool needsReset;
+  bool canStepBack;
 };
 typedef struct sbx_TimeControlUI sbx_TimeControlUI;
 
 struct sbx_TimeControlUpdate {
-  bool tick;
+  int8_t tick;
   bool reset;
 };
 typedef struct sbx_TimeControlUpdate sbx_TimeControlUpdate;

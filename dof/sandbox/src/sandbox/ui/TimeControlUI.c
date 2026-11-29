@@ -16,8 +16,17 @@ void sbx_TimeControlUI_drawInline(struct nk_context* ctx, sbx_TimeControlUI* tim
     if(nk_button_label(ctx, "Play")) {
       time->isPlaying = true;
     }
-    if(nk_button_label(ctx, "Step")) {
+    if(nk_button_label(ctx, "Step Forward")) {
       time->accumulatedTime += time->timePerTick;
+    }
+    if(!time->canStepBack) {
+      nk_widget_disable_begin(ctx);
+    }
+    if(nk_button_label(ctx, "Step Backward")) {
+      time->accumulatedTime -= time->timePerTick;
+    }
+    if(!time->canStepBack) {
+      nk_widget_disable_end(ctx);
     }
     if(nk_button_label(ctx, "Reset")) {
       time->needsReset = true;
@@ -32,13 +41,23 @@ void sbx_TimeControlUI_draw(struct nk_context* ctx, sbx_TimeControlUI* time, flo
   }
 }
 
+int8_t sbx_evaluateTick(float accumulated, float timePerTick) {
+  if(accumulated >= timePerTick) {
+    return 1;
+  }
+  if(accumulated <= -timePerTick) {
+    return -1;
+  }
+  return 0;
+}
+
 sbx_TimeControlUpdate sbx_TimeControlUI_tryUpdate(sbx_TimeControlUI* time) {
   sbx_TimeControlUpdate result = {
-    .tick = time->accumulatedTime >= time->timePerTick,
+    .tick = sbx_evaluateTick(time->accumulatedTime, time->timePerTick),
     .reset = time->needsReset
   };
   if(result.tick) {
-    time->accumulatedTime -= time->timePerTick;
+    time->accumulatedTime -= time->timePerTick * (float)result.tick;
   }
   if(result.reset) {
     time->needsReset = false;

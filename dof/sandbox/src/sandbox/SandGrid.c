@@ -89,6 +89,7 @@ void sbx_buildCollisionNeighbors(const struct sbx_AllCollisionNeighbors* src, sb
 }
 
 struct sbx_SandGrid {
+  size_t sizeBytes;
   struct sbx_GrainStack stack;
   sbx_CollisionNeighbors collisionNeighbors[CLM_QUADRANT_COUNT];
   struct sbx_AllCollisionNeighbors allCollisionNeighbors;
@@ -127,17 +128,26 @@ void sbx_iterate_grains(sbx_SandGrid* grid, const clm_irect* rect, sbx_GrainIter
   }
 }
 
+//Link internal pointers within GrainStack to the buffer off the end of SandGrid
+void sbx_initGrainStack(sbx_SandGrid* grid, int32_t width, int32_t height, size_t dstSize) {
+  //Start of extra data packed onto the end of the grid struct
+  uint8_t* extra = (uint8_t*)(void*)(grid + 1);
+  dstSize -= sizeof(sbx_SandGrid);
+  const size_t prevSize = dstSize;
+  sbx_GrainStack_ctor(&grid->stack, extra, width, height, &dstSize);
+  STD_ASSERT(prevSize >= dstSize && "Should always have enough size");
+}
+
 sbx_SandGrid* sbx_SandGrid_ctor(std_Allocator* alloc, sbx_SandGridConfig config) {
   const int32_t gridBytes = sizeof(sbx_SandGrid);
   size_t stackBytes = 0;
   sbx_GrainStack_ctor(NULL, NULL, config.width, config.height, &stackBytes);
+  const size_t sizeBytes = gridBytes + stackBytes;
 
-  sbx_SandGrid* result = std_Allocator_zalloc(alloc, gridBytes + stackBytes);
-  //Start of extra data packed onto the end of the grid struct
-  uint8_t* extra = (uint8_t*)(void*)(result + 1);
-  sbx_GrainStack_ctor(&result->stack, extra, config.width, config.height, &stackBytes);
-  extra += stackBytes;
+  sbx_SandGrid* result = std_Allocator_zalloc(alloc, sizeBytes);
+  sbx_initGrainStack(result, config.width, config.height, sizeBytes);
 
+  result->sizeBytes = sizeBytes;
   result->config = config;
   result->rect = clm_irect_fromMinMax(0, 0, config.width, config.height);
   sbx_buildAllCollisionNeighbors(&result->allCollisionNeighbors, result->stack.internalWidth);
@@ -166,6 +176,23 @@ sbx_SandGrid* sbx_SandGrid_ctor(std_Allocator* alloc, sbx_SandGridConfig config)
   }
 
   return result;
+}
+
+void sbx_SandGrid_copy(const sbx_SandGrid* src, sbx_SandGrid* dst, size_t* sizeInOut) {
+  STD_ASSERT(sizeInOut);
+  const size_t dstSize = *sizeInOut;
+  *sizeInOut = src->sizeBytes;
+
+  if(dstSize < src->sizeBytes || !dst) {
+    return;
+  }
+
+  memcpy(dst, src, src->sizeBytes);
+  sbx_initGrainStack(dst, dst->config.width, dst->config.height, dstSize);
+}
+
+size_t sbx_SandGrid_sizeBytes(const sbx_SandGrid* grid) {
+  return grid->sizeBytes;
 }
 
 struct sbx_InsertData {

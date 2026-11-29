@@ -75,10 +75,7 @@ size_t sbx_initUserLayer(struct sbx_InitLayerData* layer) {
 size_t sbx_initPhase(struct sbx_InitLayerData* layer) {
   if(layer->layer && layer->layerData) {
     *layer->layer = layer->buffer;
-    layer->layerData->phase = (struct sbx_PhaseIndexList){
-      .array = *layer->layer,
-      .size = 0
-    };
+    layer->layerData->phase.array = *layer->layer;
   }
   return layer->traits.stride * layer->internalCount;
 }
@@ -126,11 +123,12 @@ void sbx_GrainStack_ctor(struct sbx_GrainStack* dst, uint8_t* buffer, uint32_t u
     requiredBytes += initData.traits.initLayer(&initData);
   }
 
-  if(*bufferSizeInOut < requiredBytes) {
-    *bufferSizeInOut = requiredBytes;
+  const size_t bufferSizeIn = *bufferSizeInOut;
+  *bufferSizeInOut = requiredBytes;
+
+  if(bufferSizeIn < requiredBytes) {
     return;
   }
-  *bufferSizeInOut = requiredBytes;
 
   dst->internalWidth = userWidth + SENTRY_PADDING;
   dst->internalCount = initData.internalCount;

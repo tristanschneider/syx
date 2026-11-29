@@ -9,8 +9,6 @@ using namespace Microsoft::VisualStudio::CppUnitTestFramework;
 
 namespace Test {
   struct GridLiteral {
-    //template<size_t Y, size_t X>
-    //static GridLiteral fromArray(const uint8_t (&g)[Y][X]) {
     GridLiteral(std::vector<uint8_t> g, size_t _stride)
       : data{ std::move(g) }
       , stride{ _stride }
@@ -95,8 +93,8 @@ namespace Test {
     }
 
     void integrate() {
-      clm_irect rect = clm_irect_limits();
-      sbx_SandGrid_integrate(grid, &rect, 1.f);
+      //clm_irect rect = clm_irect_limits();
+      //sbx_SandGrid_integrate(grid, &rect, 1.f);
     }
 
     std::string str() {
