@@ -391,7 +391,7 @@ void sbx_SandGrid_solveIslandPair(void* userdata, uint32_t a, uint32_t b, int8_t
   //The sum is then accurate as this amount has been applied, and future iterations can add or subtract from it.
   if(constraint->needsWarmStart) {
     constraint->needsWarmStart = false;
-    const bool DO_WARM_START = false;
+    const bool DO_WARM_START = true;
     if(DO_WARM_START) {
       //TODO: this isn't determining if there is a meaningful warm start vs first solve
       sbx_ConstraintPair_applyImpulse(&pair, pair.lambdaSum);
@@ -416,12 +416,17 @@ void sbx_SandGrid_solveIslandPair(void* userdata, uint32_t a, uint32_t b, int8_t
   data->islandError += fabsf(lambda);
 }
 
-void sbx_tryVisitIslandNode(sbx_SandGrid* grid, struct sbx_PhaseIndexList* temp, uint32_t node, uint8_t age) {
+//Return value indicates if it was newly visited, not that it was added to the list
+bool sbx_tryVisitIslandNode(sbx_SandGrid* grid, struct sbx_PhaseIndexList* temp, uint32_t node, uint8_t age) {
   //Visit if it hasn't been visited, and if it is non-static.
   //Adding to the list sets the visited flag (age), meaning it can't be added twice, and that the loop processing indices doesn't need to double-check.
-  if(sbx_GrainStack_trySetAge(&grid->stack, node, age) && sbx_GrainStack_isActive(&grid->stack, node)) {
-    sbx_PhaseIndexList_pushBack(temp, node);
+  if(sbx_GrainStack_trySetAge(&grid->stack, node, age)) {
+    if(sbx_GrainStack_isActive(&grid->stack, node)) {
+      sbx_PhaseIndexList_pushBack(temp, node);
+    }
+    return true;
   }
+  return false;
 }
 
 void sbx_SandGrid_visitIsland(
@@ -439,33 +444,6 @@ void sbx_SandGrid_visitIsland(
     //We know this is not visited yet and active otherwise it wouldn't have been in the list.
     const uint32_t e = temp->array[i];
 
-    //Push all neighbors into temp list for visiting
-    //TODO: cache to limit traversal and avoid visiting redundant pairs
-    sbx_tryVisitIslandNode(grid, temp, e - grid->stack.internalWidth - 1, age);
-    sbx_tryVisitIslandNode(grid, temp, e - grid->stack.internalWidth, age);
-    sbx_tryVisitIslandNode(grid, temp, e - grid->stack.internalWidth + 1, age);
-    sbx_tryVisitIslandNode(grid, temp, e - 1, age);
-    sbx_tryVisitIslandNode(grid, temp, e + 1, age);
-    sbx_tryVisitIslandNode(grid, temp, e + grid->stack.internalWidth - 1, age);
-    sbx_tryVisitIslandNode(grid, temp, e + grid->stack.internalWidth, age);
-    sbx_tryVisitIslandNode(grid, temp, e + grid->stack.internalWidth + 1, age);
-
-    //Add contact constraints in the direction of velocity
-    //TODO: more efficient to consider all of them once rather than always retrying in these directions?
-    const struct sbx_SandGrain* grain = sbx_GrainStack_getGrainIC(&grid->stack, e);
-    const enum clm_quadrant_region region = clm_quadrant_getRegion(&grain->velocity, 0.f);
-    const sbx_CollisionNeighbors* neighborInfo = &grid->collisionNeighbors[region];
-    for(int r = 0; r < 3 && neighborInfo->indices[r]; ++r) {
-      const uint32_t n = neighborInfo->indices[r] + e;
-      //Skip if this doesn't need solving
-      //TODO: avoid visiting this in the first place
-      if(sbx_GrainStack_isVacant(&grid->stack, n)) {
-        continue;
-      }
-
-      sbx_GrainStack_getConstraintSlot(&grid->stack, e, n)->isActive = true;
-    }
-
     //Solve all active constraints.
     //Required even when velocity is pointing a different direction to ensure overshooting can be corrected.
     //An easy way to run into this is with a warm start from a previous frame.
@@ -476,6 +454,11 @@ void sbx_SandGrid_visitIsland(
       }
       const uint32_t n = grid->allCollisionNeighbors.indices[q] + e;
       struct sbx_ConstraintSlot* slot = sbx_GrainStack_getConstraintSlot(&grid->stack, e, n);
+      if(sbx_tryVisitIslandNode(grid, temp, n, age)) {
+        if(!sbx_GrainStack_isVacant(&grid->stack, n)) {
+          slot->isActive = true;
+        }
+      }
       if(slot->isActive && slot->age != age) {
         slot->age = age;
         visitConstraint(

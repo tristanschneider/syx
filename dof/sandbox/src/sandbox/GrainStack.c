@@ -291,10 +291,15 @@ uint8_t sbx_getConstraintSlotIndex(uint32_t stride, uint32_t ia, uint32_t ib) {
 }
 
 struct sbx_ConstraintSlot* sbx_GrainStack_getConstraintSlot(struct sbx_GrainStack* stack, uint32_t ia, uint32_t ib) {
-  //So this always produces the same result regardless of parameter order
+  //Greater so this always produces the same result regardless of parameter order.
+  //Inactive only because constraints are reset by movement and inactive doesn't move.
   if(ia > ib) {
     STD_SWAP_U32(ia, ib);
   }
+  if(!sbx_GrainStack_isActive(stack, ia)) {
+    STD_SWAP_U32(ia, ib);
+  }
+
   //TODO: wasted space, can make each grain only store constraints in its lower half
   const uint8_t slotIndex = sbx_getConstraintSlotIndex(stack->internalWidth, ia, ib);
   sbx_ConstraintStorageT* storage = stack->layers[SBX_GLI_CONSTRAINT_STORAGE];
