@@ -449,7 +449,7 @@ void sbx_SandGrid_visitIsland(
     //An easy way to run into this is with a warm start from a previous frame.
     //TODO: so inefficient
     for(int q = 0; q < CLM_QUADRANT_COUNT; ++q) {
-      if(q == CLM_QUADRANT_INSIDE) {
+      if(!clm_quadrant_isNESW(q)) {
         continue;
       }
       const uint32_t n = grid->allCollisionNeighbors.indices[q] + e;
@@ -544,7 +544,7 @@ void sbx_SandGrid_island_move_phase(sbx_SandGrid* grid, struct sbx_PhaseIndexLis
 
     //Compute the region of their position within the cell.
     //Any value other than INSIDE means the grain needs to move in that direction.
-    enum clm_quadrant_region moveDir = clm_quadrant_getRegion(&grain->position, cellHalfSize);
+    enum clm_quadrant_region moveDir = clm_quadrant_getRegion4(&grain->position, cellHalfSize);
     uint32_t destination = e + clm_quadrant_index2D(moveDir, (int32_t)grid->stack.internalWidth);
 
     //Spot is taken, move is not allowed

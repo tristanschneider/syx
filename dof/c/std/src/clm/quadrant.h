@@ -49,6 +49,35 @@ inline enum clm_quadrant_region clm_quadrant_getRegion(const clm_vec2* v, float 
   return CLM_QUADRANT_INSIDE;
 }
 
+inline bool clm_quadrant_isNESW(enum clm_quadrant_region region) {
+  switch(region) {
+  case CLM_QUADRANT_N:
+  case CLM_QUADRANT_E:
+  case CLM_QUADRANT_S:
+  case CLM_QUADRANT_W:
+    return true;
+  default:
+    return false;
+  }
+}
+
+//Same as getRegion but doesn't return diagonals, choosing the further axis
+inline enum clm_quadrant_region clm_quadrant_getRegion4(const clm_vec2* v, float epsilon) {
+  const enum clm_quadrant_region base = clm_quadrant_getRegion(v, epsilon);
+  switch(base) {
+  case CLM_QUADRANT_NE:
+    return v->x > v->y ? CLM_QUADRANT_E : CLM_QUADRANT_N;
+  case CLM_QUADRANT_NW:
+    return -v->x > v->y ? CLM_QUADRANT_W : CLM_QUADRANT_N;
+  case CLM_QUADRANT_SE:
+    return -v->y > v->x ? CLM_QUADRANT_S : CLM_QUADRANT_E;
+  case CLM_QUADRANT_SW:
+    return v->y < v->x ? CLM_QUADRANT_S : CLM_QUADRANT_W;
+  default:
+    return base;
+  }
+}
+
 inline clm_vec2 clm_quadrant_vec2FromRegion(enum clm_quadrant_region region, float halfSize) {
   switch(region) {
     case CLM_QUADRANT_INSIDE: return clm_vec2_zero();
