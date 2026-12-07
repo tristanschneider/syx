@@ -13,6 +13,7 @@
 #include <sandbox/ui/ModelUI.h>
 #include <Nuklear/nuklear.h>
 #include <sandbox/ui/nkExt.h>
+#include <sandbox/GrainStack.h>
 #include <sandbox/SandGrid.h>
 #include <sandbox/ui/TimeControlUI.h>
 #include <sandbox/SandGridImpulse.h>
@@ -355,6 +356,17 @@ void sbx_drawSelected(sbx_SceneFrameArgs* args) {
   nkx_label_format(ctx, "Mass: %d", (int32_t)q->mass);
   nkx_label_format(ctx, "color %.8X", q->color);
   nkx_label_format(ctx, "Index: %d", (int)q->index);
+  struct sbx_ConstraintSlot slots[8];
+  const size_t count = 8;
+  sbx_SandGrid_queryConstraints(scene->sandGrid, q->index, slots, count);
+  for(size_t i = 0; i < 8; ++i) {
+    nkx_label_format(ctx, "Constraint %d, Active: %s, WarmStart: %s, Lambda %f",
+      (int)i,
+      slots[i].isActive ? "True" : "False",
+      slots[i].needsWarmStart ? "True" : "False",
+      slots[i].lambdaSum
+    );
+  }
 }
 
 void sbx_SandGridScene_frame(sbx_SceneFrameArgs* args) {

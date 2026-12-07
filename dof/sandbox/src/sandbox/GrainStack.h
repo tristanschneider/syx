@@ -106,6 +106,7 @@ void sbx_GrainStack_moveI(struct sbx_GrainStack* stack, uint32_t srcII, uint32_t
 
 //Get the constraint slot for this pair of objects
 struct sbx_ConstraintSlot* sbx_GrainStack_getConstraintSlot(struct sbx_GrainStack* stack, uint32_t ia, uint32_t ib);
+void sbx_GrainStack_copyConstraintSlots(struct sbx_GrainStack* stack, uint32_t ii, struct sbx_ConstraintSlot* dst, size_t dstCount);
 void sbx_GrainStack_setNeedsWarmStart(struct sbx_GrainStack* stack, uint32_t ii);
 
 struct sbx_PhaseIndexList* sbx_GrainStack_getPhase(struct sbx_GrainStack* stack, enum sbx_GrainLayer phase);

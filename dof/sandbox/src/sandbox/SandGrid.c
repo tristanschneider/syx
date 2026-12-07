@@ -258,6 +258,10 @@ void sbx_SandGrid_assertRect(const sbx_SandGrid* grid, const clm_irect* rect) {
   STD_ASSERT(sbx_SandGrid_isValidRect(grid, rect));
 }
 
+void sbx_SandGrid_assertIIndex(const sbx_SandGrid* grid, uint32_t ii) {
+  STD_ASSERT(ii < grid->stack.internalCount);
+}
+
 bool sbx_SandGrid_insert(const sbx_SandGridInsertOps* ops) {
   sbx_SandGrid_assertRect(ops->grid, ops->rect);
   sbx_SandGridGrain empty = { 0 };
@@ -618,6 +622,11 @@ void sbx_doQuery(const sbx_GrainIt* it) {
 void sbx_SandGrid_query(sbx_SandGrid* grid, const clm_irect* rect, sbx_SandQueryResult* result) {
   sbx_SandGrid_assertRect(grid, rect);
   sbx_iterate_grains(grid, rect, &sbx_doQuery, &result);
+}
+
+void sbx_SandGrid_queryConstraints(sbx_SandGrid* grid, uint32_t ii, struct sbx_ConstraintSlot* dst, size_t dstCount) {
+  sbx_SandGrid_assertIIndex(grid, ii);
+  sbx_GrainStack_copyConstraintSlots(&grid->stack, ii, dst, dstCount);
 }
 
 clm_irect sbx_SandGrid_clipToGrid(const sbx_SandGrid* grid, const clm_irect* toClip) {

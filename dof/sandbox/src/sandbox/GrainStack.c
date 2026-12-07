@@ -306,6 +306,18 @@ struct sbx_ConstraintSlot* sbx_GrainStack_getConstraintSlot(struct sbx_GrainStac
   return &storage[ia].slots[slotIndex];
 }
 
+void sbx_GrainStack_copyConstraintSlots(struct sbx_GrainStack* stack, uint32_t ii, struct sbx_ConstraintSlot* dst, size_t dstCount) {
+  sbx_ConstraintStorageT* storage = stack->layers[SBX_GLI_CONSTRAINT_STORAGE];
+  for(size_t i = 0; i < dstCount; ++i) {
+    if(i < 8) {
+      dst[i] = storage[ii].slots[i];
+    }
+    else {
+      dst[i] = (struct sbx_ConstraintSlot){ 0 };
+    }
+  }
+}
+
 void sbx_GrainStack_setNeedsWarmStart(struct sbx_GrainStack* stack, uint32_t ii) {
   sbx_ConstraintStorageT* storage = stack->layers[SBX_GLI_CONSTRAINT_STORAGE];
   for(int i = 0; i < 8; ++i) {

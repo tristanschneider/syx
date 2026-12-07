@@ -8,6 +8,7 @@
 #include <stdint.h>
 #include <stdbool.h>
 
+struct sbx_ConstraintSlot;
 struct sbx_SandGrid;
 struct sbx_SandGridDiagnostics;
 struct sbx_SandGridImpulseIterator;
@@ -93,5 +94,6 @@ bool sbx_SandGrid_isValidRect(const sbx_SandGrid* grid, const clm_irect* rect);
 clm_irect sbx_SandGrid_clipToGrid(const sbx_SandGrid* grid, const clm_irect* toClip);
 //Query the region of `rect` and put the results in `result`. Area must be within grid.
 void sbx_SandGrid_query(sbx_SandGrid* grid, const clm_irect* rect, sbx_SandQueryResult* result);
+void sbx_SandGrid_queryConstraints(sbx_SandGrid* grid, uint32_t ii, struct sbx_ConstraintSlot* dst, size_t dstCount);
 
 void sbx_SandGrid_diagnosticUpdate(sbx_SandGrid* grid, struct sbx_SandGridDiagnostics* diag);
