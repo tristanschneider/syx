@@ -314,7 +314,7 @@ void sbx_SandGridScene_event(sbx_SceneEventArgs* args) {
 
 void sbx_SandGridScene_integrate(sbx_SandGridScene* scene) {
   sbx_SandGridHistory_push(scene->history, scene->sandGrid);
-  sbx_SandGrid_integrate(scene->sandGrid, scene->timeControl.timePerTick);
+  sbx_SandGrid_integrate(scene->sandGrid, scene->timeControl.timePerTick, &scene->diagnostics);
 }
 
 void sbx_SandGridScene_stepBack(sbx_SandGridScene* scene) {
@@ -398,6 +398,7 @@ void sbx_SandGridScene_frame(sbx_SceneFrameArgs* args) {
 
     nkx_checkbox_label(ctx, "Draw Island Graph", &scene->diagnostics.drawIslandGraph);
     nkx_checkbox_label(ctx, "Draw Contact Graph", &scene->diagnostics.drawContactGraph);
+    nkx_checkbox_label(ctx, "Log Constraints", &scene->diagnostics.logConstraints);
     nk_label(ctx, "Constraint Error Scale", 0);
     nk_slider_float(ctx, 0.f, &scene->diagnostics.drawConstraintError, 1000.f, 1.f);
     nk_label(ctx, "Line Thickness", 0);

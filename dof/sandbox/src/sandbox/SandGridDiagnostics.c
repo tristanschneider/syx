@@ -70,3 +70,19 @@ void sbx_SandGridDiagnostics_addVector(struct sbx_SandGridDiagnostics* d, clm_ve
   const clm_vec2 end = clm_vec2_add(&start, &dir);
   sbx_SandGridDiagnostics_addLineStrip(d, end);
 }
+
+void sbx_SandGridDiagnostics_logConstraint(struct sbx_SandGridDiagnostics* d, struct sbx_ConstraintLog log) {
+  if(d->logConstraints) {
+    const char* axisName = log.normalAxis ? "Y" : "0";
+    const char* dirName = log.normalDir ? "+" : "-";
+    sbx_SandGridDiagnostics_print(d, "C %d-%d, %s%s, Age: %d, Lambda: %f/%f, VA: %f-%f, VB: %f-%f, %s\n",
+      (int)log.a, (int)log.b,
+      axisName, dirName,
+      (int)log.age,
+      log.lambda, log.lambdaSum,
+      log.prevVA, log.postVA,
+      log.prevVB, log.postVB,
+      log.isWarmStart ? "Warm Start" : ""
+    );
+  }
+}

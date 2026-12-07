@@ -84,7 +84,7 @@ size_t sbx_SandGrid_sizeBytes(const sbx_SandGrid* grid);
 bool sbx_SandGrid_insert(const sbx_SandGridInsertOps* ops);
 
 //Integrate the area of the grid specified by rect. Use clm_irect_limits to integrate the entire grid.
-void sbx_SandGrid_integrate(sbx_SandGrid* grid, float dt);
+void sbx_SandGrid_integrate(sbx_SandGrid* grid, float dt, struct sbx_SandGridDiagnostics* diag);
 void sbx_SandGrid_applyImpulse(sbx_SandGrid* grid, const clm_irect* rect, sbx_SandGridImpulseIterator it);
 
 //Get an rgba bitmap of the size specified by sbx_SandGridConfig

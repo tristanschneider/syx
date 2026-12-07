@@ -5,6 +5,15 @@
 #include <std/Diagnostics.h>
 #include <stdarg.h>
 
+struct sbx_ConstraintLog {
+  uint32_t a, b;
+  int8_t normalAxis, normalDir;
+  uint8_t age;
+  bool isWarmStart;
+  float prevVA, prevVB, postVA, postVB;
+  float lambda, lambdaSum;
+};
+
 //Implementation supplies this, functions below used to call into it and build off of the minimal implementation.
 struct sbx_SandGridDiagnostics {
   void* data;
@@ -20,6 +29,7 @@ struct sbx_SandGridDiagnostics {
   //Configuration set by user
   bool drawIslandGraph;
   bool drawContactGraph;
+  bool logConstraints;
   float drawConstraintError;
   float lineThickness;
 
@@ -37,3 +47,4 @@ void sbx_SandGridDiagnostics_startLineStrip(struct sbx_SandGridDiagnostics* d, c
 void sbx_SandGridDiagnostics_addLineStrip(struct sbx_SandGridDiagnostics* d, clm_vec2 p);
 void sbx_SandGridDiagnostics_addLine(struct sbx_SandGridDiagnostics* d, clm_vec2 a, clm_vec2 b);
 void sbx_SandGridDiagnostics_addVector(struct sbx_SandGridDiagnostics* d, clm_vec2 start, clm_vec2 dir);
+void sbx_SandGridDiagnostics_logConstraint(struct sbx_SandGridDiagnostics* d, struct sbx_ConstraintLog log);

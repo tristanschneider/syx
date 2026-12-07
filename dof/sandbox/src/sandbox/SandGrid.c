@@ -305,6 +305,7 @@ void sbx_SandGrid_integration_phase(sbx_SandGrid* grid, struct sbx_PhaseIndexLis
 struct IslandData {
   float islandError;
   struct sbx_GrainStack* stack;
+  struct sbx_SandGridDiagnostics* diag;
   uint8_t age;
 };
 
@@ -375,6 +376,23 @@ void sbx_ConstraintPair_applyImpulse(struct ConstraintPair* pair, float lambda) 
   *pair->vb += pair->jb * pair->mb * lambda;
 }
 
+#define SBX_LOG_CONSTRAINT(isWarm) STD_DEBUG_CALL(sbx_SandGridDiagnostics_logConstraint,\
+        data->diag,\
+        (struct sbx_ConstraintLog) {\
+          .a = a,\
+          .b = b,\
+          .normalAxis = normalAxis,\
+          .normalDir = normalDir,\
+          .age = constraint->age,\
+          .isWarmStart = isWarm,\
+          .prevVA = prevA,\
+          .prevVB = prevB,\
+          .postVA = *pair.va,\
+          .postVB = *pair.vb,\
+          .lambda = lambda,\
+          .lambdaSum = pair.lambdaSum\
+      })
+
 //Solve contact constraint
 //TODO: friction
 //TODO: other constraint types
@@ -406,6 +424,8 @@ void sbx_SandGrid_solveIslandPair(void* userdata, uint32_t a, uint32_t b, int8_t
       const float lambda = sbx_ConstraintPair_computeLambda(&pair);
 
       data->islandError += fabsf(lambda);
+
+      SBX_LOG_CONSTRAINT(true);
       return;
     }
 
@@ -418,6 +438,8 @@ void sbx_SandGrid_solveIslandPair(void* userdata, uint32_t a, uint32_t b, int8_t
   sbx_ConstraintPair_applyImpulse(&pair, lambda);
 
   data->islandError += fabsf(lambda);
+
+  SBX_LOG_CONSTRAINT(false);
 }
 
 //Return value indicates if it was newly visited, not that it was added to the list
@@ -481,7 +503,7 @@ void sbx_SandGrid_solveIsland(struct IslandData* data, sbx_SandGrid* grid, uint3
   sbx_SandGrid_visitIsland(data, grid, islandRoot, age, &sbx_SandGrid_solveIslandPair);
 }
 
-void sbx_SandGrid_solve_phase(sbx_SandGrid* grid, struct sbx_PhaseIndexList* list) {
+void sbx_SandGrid_solve_phase(sbx_SandGrid* grid, struct sbx_PhaseIndexList* list, struct sbx_SandGridDiagnostics* diag) {
   struct sbx_PhaseIndexList* temp = sbx_GrainStack_getPhase(&grid->stack, SBX_GLI_TEMP_PHASE);
 
   const uint8_t age = ++grid->age;
@@ -505,6 +527,7 @@ void sbx_SandGrid_solve_phase(sbx_SandGrid* grid, struct sbx_PhaseIndexList* lis
     struct IslandData data = {
       .age = age,
       .stack = &grid->stack,
+      .diag = diag
     };
     sbx_SandGrid_solveIsland(&data, grid, islandRoot, age);
     isIslandSolved = data.islandError < ISLAND_SOLVE_THRESHOLD;
@@ -579,10 +602,10 @@ void sbx_SandGrid_island_move_phase(sbx_SandGrid* grid, struct sbx_PhaseIndexLis
   sbx_PhaseIndexList_clear(list);
 }
 
-void sbx_SandGrid_integrate(sbx_SandGrid* grid, float dt) {
+void sbx_SandGrid_integrate(sbx_SandGrid* grid, float dt, struct sbx_SandGridDiagnostics* diag) {
   struct sbx_GrainStack* stack = &grid->stack;
   sbx_SandGrid_integration_phase(grid, sbx_GrainStack_getPhase(stack, SBX_GLI_INTEGRATION_PHASE), dt);
-  sbx_SandGrid_solve_phase(grid, sbx_GrainStack_getPhase(stack, SBX_GLI_SOLVE_PHASE));
+  sbx_SandGrid_solve_phase(grid, sbx_GrainStack_getPhase(stack, SBX_GLI_SOLVE_PHASE), diag);
   sbx_SandGrid_island_move_phase(grid, sbx_GrainStack_getPhase(stack, SBX_GLI_MOVE_PHASE), dt);
 }
 
