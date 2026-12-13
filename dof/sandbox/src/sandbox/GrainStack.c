@@ -8,6 +8,8 @@
 
 struct sbx_ConstraintStorage {
   struct sbx_ConstraintSlot slots[8];
+  uint8_t islandIterations;
+  bool isIslandRoot;
 };
 
 typedef struct sbx_SandGrain sbx_GrainT;
@@ -201,6 +203,28 @@ bool sbx_GrainStack_isActive(const struct sbx_GrainStack* stack, uint32_t ii) {
   return sbx_GrainStack_getGrainIC(stack, ii)->type == SBX_GT_GRAIN;
 }
 
+bool sbx_GrainStack_isIslandRoot(const struct sbx_GrainStack* stack, uint32_t ii) {
+  sbx_ConstraintStorageT* storage = stack->layers[SBX_GLI_CONSTRAINT_STORAGE];
+  return storage[ii].isIslandRoot;
+}
+
+bool sbx_GrainStack_addIslandIteration(struct sbx_GrainStack* stack, uint32_t ii, uint8_t maxIterations) {
+  sbx_ConstraintStorageT* storage = stack->layers[SBX_GLI_CONSTRAINT_STORAGE];
+  return storage[ii].islandIterations++ < maxIterations;
+}
+
+void sbx_GrainStack_assignIslandRoot(struct sbx_GrainStack* stack, uint32_t ii) {
+  sbx_ConstraintStorageT* storage = stack->layers[SBX_GLI_CONSTRAINT_STORAGE];
+  //Assign and clear
+  storage[ii].isIslandRoot = true;
+  storage[ii].islandIterations = 0;
+}
+
+uint8_t sbx_GrainStack_getIslandIterations(const struct sbx_GrainStack* stack, uint32_t ii) {
+  sbx_ConstraintStorageT* storage = stack->layers[SBX_GLI_CONSTRAINT_STORAGE];
+  return storage[ii].islandIterations;
+}
+
 bool sbx_GrainStack_shouldIntegrateI(const struct sbx_GrainStack* stack, uint32_t ii) {
   return sbx_GrainStack_getGrainIC(stack, ii)->inverseMass != 0.f;
 }
@@ -325,6 +349,9 @@ void sbx_GrainStack_setNeedsWarmStart(struct sbx_GrainStack* stack, uint32_t ii)
     //Reset this upon move, will be reactivated as part of solving as-needed
     storage[ii].slots[i].isActive = false;
   }
+  //Clear island root upon move. This means newly moved elements may touch a new island and will not become the new root,
+  //only the original root which hasn't moved within an unsolved island remains the root until the island moves.
+  storage[ii].isIslandRoot = false;
 }
 
 struct sbx_PhaseIndexList* sbx_GrainStack_getPhase(struct sbx_GrainStack* stack, enum sbx_GrainLayer phase) {

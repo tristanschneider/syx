@@ -55,6 +55,12 @@ struct sbx_SandQueryResult {
 };
 typedef struct sbx_SandQueryResult sbx_SandQueryResult;
 
+struct sbx_IslandQueryResult {
+  uint32_t persistentRoot;
+  bool isValid;
+  uint8_t islandIterations;
+};
+
 enum sbx_SandGridInsertMode {
   //Try to insert at the given coordinates and fail if they are occupied
   SBX_SGI_TRY,
@@ -97,3 +103,4 @@ void sbx_SandGrid_query(sbx_SandGrid* grid, const clm_irect* rect, sbx_SandQuery
 void sbx_SandGrid_queryConstraints(sbx_SandGrid* grid, uint32_t ii, struct sbx_ConstraintSlot* dst, size_t dstCount);
 
 void sbx_SandGrid_diagnosticUpdate(sbx_SandGrid* grid, struct sbx_SandGridDiagnostics* diag);
+struct sbx_IslandQueryResult sbx_SandGrid_queryIsland(sbx_SandGrid* grid, uint32_t ii);

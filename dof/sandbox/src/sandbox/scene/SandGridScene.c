@@ -356,6 +356,10 @@ void sbx_drawSelected(sbx_SceneFrameArgs* args) {
   nkx_label_format(ctx, "Mass: %d", (int32_t)q->mass);
   nkx_label_format(ctx, "color %.8X", q->color);
   nkx_label_format(ctx, "Index: %d", (int)q->index);
+  const struct sbx_IslandQueryResult island = sbx_SandGrid_queryIsland(scene->sandGrid, q->index);
+  if(island.isValid) {
+    nkx_label_format(ctx, "Island Root %d Iteration %d", (int)island.persistentRoot, (int)island.islandIterations);
+  }
   struct sbx_ConstraintSlot slots[8];
   const size_t count = 8;
   sbx_SandGrid_queryConstraints(scene->sandGrid, q->index, slots, count);

@@ -443,19 +443,28 @@ void sbx_SandGrid_solveIslandPair(void* userdata, uint32_t a, uint32_t b, int8_t
 }
 
 //Return value indicates if it was newly visited, not that it was added to the list
-bool sbx_tryVisitIslandNode(sbx_SandGrid* grid, struct sbx_PhaseIndexList* temp, uint32_t node, uint8_t age) {
+bool sbx_tryVisitIslandNode(
+  sbx_SandGrid* grid,
+  struct sbx_PhaseIndexList* temp,
+  uint32_t node,
+  uint8_t age,
+  uint32_t* islandHeadOut) {
   //Visit if it hasn't been visited, and if it is non-static.
   //Adding to the list sets the visited flag (age), meaning it can't be added twice, and that the loop processing indices doesn't need to double-check.
   if(sbx_GrainStack_trySetAge(&grid->stack, node, age)) {
     if(sbx_GrainStack_isActive(&grid->stack, node)) {
       sbx_PhaseIndexList_pushBack(temp, node);
+      //If root hasn't already been found, see if this is it
+      if(*islandHeadOut == UINT32_MAX && sbx_GrainStack_isIslandRoot(&grid->stack, node)) {
+        *islandHeadOut = node;
+      }
     }
     return true;
   }
   return false;
 }
 
-void sbx_SandGrid_visitIsland(
+uint32_t sbx_SandGrid_visitIsland(
   void* data,
   sbx_SandGrid* grid,
   uint32_t islandRoot,
@@ -464,7 +473,11 @@ void sbx_SandGrid_visitIsland(
 ) {
   struct sbx_PhaseIndexList* temp = sbx_GrainStack_getPhase(&grid->stack, SBX_GLI_TEMP_PHASE);
   sbx_PhaseIndexList_clear(temp);
-  sbx_tryVisitIslandNode(grid, temp, islandRoot, age);
+  //`islandRoot` is the first index in the list but it can change between frames if new grains start touching the island.
+  //Find the single grain that has been designated as the persistent island root while visiting nodes.
+  //If none is found, a new one will be designated below.
+  uint32_t persistentRoot = UINT32_MAX;
+  sbx_tryVisitIslandNode(grid, temp, islandRoot, age, &persistentRoot);
 
   for(uint32_t i = 0; i < temp->size; ++i) {
     //We know this is not visited yet and active otherwise it wouldn't have been in the list.
@@ -480,7 +493,7 @@ void sbx_SandGrid_visitIsland(
       }
       const uint32_t n = grid->allCollisionNeighbors.indices[q] + e;
       struct sbx_ConstraintSlot* slot = sbx_GrainStack_getConstraintSlot(&grid->stack, e, n);
-      if(sbx_tryVisitIslandNode(grid, temp, n, age)) {
+      if(sbx_tryVisitIslandNode(grid, temp, n, age, &persistentRoot)) {
         if(!sbx_GrainStack_isVacant(&grid->stack, n)) {
           slot->isActive = true;
         }
@@ -497,10 +510,12 @@ void sbx_SandGrid_visitIsland(
       }
     }
   }
+
+  return persistentRoot;
 }
 
-void sbx_SandGrid_solveIsland(struct IslandData* data, sbx_SandGrid* grid, uint32_t islandRoot, uint8_t age) {
-  sbx_SandGrid_visitIsland(data, grid, islandRoot, age, &sbx_SandGrid_solveIslandPair);
+uint32_t sbx_SandGrid_solveIsland(struct IslandData* data, sbx_SandGrid* grid, uint32_t islandRoot, uint8_t age) {
+  return sbx_SandGrid_visitIsland(data, grid, islandRoot, age, &sbx_SandGrid_solveIslandPair);
 }
 
 void sbx_SandGrid_solve_phase(sbx_SandGrid* grid, struct sbx_PhaseIndexList* list, struct sbx_SandGridDiagnostics* diag) {
@@ -529,13 +544,17 @@ void sbx_SandGrid_solve_phase(sbx_SandGrid* grid, struct sbx_PhaseIndexList* lis
       .stack = &grid->stack,
       .diag = diag
     };
-    sbx_SandGrid_solveIsland(&data, grid, islandRoot, age);
+    const uint32_t persistentRoot = sbx_SandGrid_solveIsland(&data, grid, islandRoot, age);
     isIslandSolved = data.islandError < ISLAND_SOLVE_THRESHOLD;
 
     //printf("Island %d, size %d, error %f\n", islandIndex, (int)temp->size, data.islandError);
 
+    const uint8_t maxIterations = 60;
     //Island is solved, add them all to the moved list. The solving put the island in temp.
-    if(isIslandSolved) {
+    if(
+        isIslandSolved ||
+        (persistentRoot < grid->stack.internalCount && !sbx_GrainStack_addIslandIteration(&grid->stack, persistentRoot, maxIterations))
+      ) {
       struct sbx_PhaseIndexList* toMove = sbx_GrainStack_getPhase(&grid->stack, SBX_GLI_MOVE_PHASE);
       //Go back over the island and put them all in the move list
       for(uint32_t t = 0; t < temp->size; ++t) {
@@ -546,6 +565,11 @@ void sbx_SandGrid_solve_phase(sbx_SandGrid* grid, struct sbx_PhaseIndexList* lis
       sbx_PhaseIndexList_sweepRemove(list, i, &hole);
     }
     else {
+      //If no root was found, designate the first traversed element, assuming there was one
+      if(persistentRoot == UINT32_MAX && temp->size) {
+        sbx_GrainStack_assignIslandRoot(&grid->stack, temp->array[0]);
+      }
+
       //Not solved, keep this in the phase and continue
       sbx_PhaseIndexList_sweepAdvance(list, i, &hole);
     }
@@ -663,6 +687,10 @@ struct sbx_DrawData {
   uint32_t islandCount;
 };
 
+void sbx_noopVisitConstraint(void* userdata, uint32_t a, uint32_t b, int8_t normalAxis, int8_t normalDir) {
+  STD_UNUSED(userdata, a, b, normalAxis, normalDir);
+}
+
 void sbx_drawConstraint(void* userdata, uint32_t a, uint32_t b, int8_t normalAxis, int8_t normalDir) {
   struct sbx_DrawData* draw = userdata;
   struct sbx_GrainStack* stack = &draw->grid->stack;
@@ -746,4 +774,20 @@ void sbx_SandGrid_diagnosticUpdate(sbx_SandGrid* grid, struct sbx_SandGridDiagno
       sbx_drawNode(&data, temp->array[t]);
     }
   }
+}
+
+struct sbx_IslandQueryResult sbx_SandGrid_queryIsland(sbx_SandGrid* grid, uint32_t ii) {
+  struct sbx_IslandQueryResult result = { 0 };
+  if(ii >= grid->stack.internalCount) {
+    return result;
+  }
+
+  const uint8_t age = ++grid->age;
+  const uint32_t persistentRoot = sbx_SandGrid_visitIsland(NULL, grid, ii, age, &sbx_noopVisitConstraint);
+  if(persistentRoot < grid->stack.internalCount) {
+    result.isValid = true;
+    result.islandIterations = sbx_GrainStack_getIslandIterations(&grid->stack, persistentRoot);
+    result.persistentRoot = persistentRoot;
+  }
+  return result;
 }

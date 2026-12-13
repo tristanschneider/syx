@@ -102,6 +102,11 @@ bool sbx_GrainStack_shouldIntegrateI(const struct sbx_GrainStack* stack, uint32_
 bool sbx_GrainStack_trySetAge(struct sbx_GrainStack* stack, uint32_t ii, uint8_t age);
 bool sbx_GrainStack_isOldAge(const struct sbx_GrainStack* stack, uint32_t ii, uint8_t age);
 
+bool sbx_GrainStack_isIslandRoot(const struct sbx_GrainStack* stack, uint32_t ii);
+bool sbx_GrainStack_addIslandIteration(struct sbx_GrainStack* stack, uint32_t ii, uint8_t maxIterations);
+void sbx_GrainStack_assignIslandRoot(struct sbx_GrainStack* stack, uint32_t ii);
+uint8_t sbx_GrainStack_getIslandIterations(const struct sbx_GrainStack* stack, uint32_t ii);
+
 void sbx_GrainStack_moveI(struct sbx_GrainStack* stack, uint32_t srcII, uint32_t dstII, const clm_byte4* clearColor);
 
 //Get the constraint slot for this pair of objects
