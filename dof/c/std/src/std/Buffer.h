@@ -68,6 +68,14 @@ inline void std_Buffer_dtor(std_Buffer* buffer, std_Allocator* alloc) {
   }
 }
 
+inline std_Buffer std_Buffer_zAlloc(std_Allocator* alloc, size_t bytes) {
+  std_Buffer result = {
+    .data = std_Allocator_zalloc(alloc, bytes),
+    .sizeBytes = bytes
+  };
+  return result;
+}
+
 inline std_Buffer std_Buffer_copyCtor(void* data, size_t sizeBytes, std_Allocator* alloc) {
   std_Buffer result = {
     .data = std_Allocator_alloc(alloc, sizeBytes),
