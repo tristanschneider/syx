@@ -1,46 +1,46 @@
-#include <std/AssignedBuffer.h>
+#include <std/Pool.h>
 
 #include <std/Buffer.h>
 #include <std/Diagnostics.h>
 
-std_Buffer std_AssignedBuffer_getBuffer(struct std_AssignedBuffer* self) {
+std_Buffer std_Pool_getBuffer(struct std_Pool* self) {
   return (std_Buffer) {
     .data = self->buffer,
-    .sizeBytes = std_AssignedBuffer_sizeBytes(self)
+    .sizeBytes = std_Pool_sizeBytes(self)
   };
 }
 
-void std_AssignedBuffer_allocBuffer(
-  struct std_AssignedBuffer* self,
+void std_Pool_allocPool(
+  struct std_Pool* self,
   std_Allocator* alloc,
   uint32_t elementSize,
   uint32_t elementCount
 ) {
-  std_Buffer oldBuffer = std_AssignedBuffer_getBuffer(self);
+  std_Buffer oldBuffer = std_Pool_getBuffer(self);
   std_Buffer_dtor(&oldBuffer, alloc);
 
   STD_ASSERT(elementSize >= 4 && "Elements must be large enough to contain free list entries");
   self->elementSizeBytes = elementSize;
   self->capacity = elementCount;
   self->size = 0;
-  self->buffer = std_Allocator_zalloc(alloc, std_AssignedBuffer_sizeBytes(self));
+  self->buffer = std_Allocator_zalloc(alloc, std_Pool_sizeBytes(self));
   self->freeList = self->capacity;
 }
 
-void std_AssignedBuffer_dtor(
-  struct std_AssignedBuffer* self,
+void std_Pool_dtor(
+  struct std_Pool* self,
   std_Allocator* alloc
 ) {
-  std_Buffer oldBuffer = std_AssignedBuffer_getBuffer(self);
+  std_Buffer oldBuffer = std_Pool_getBuffer(self);
   std_Buffer_dtor(&oldBuffer, alloc);
   self->buffer = NULL;
 }
 
-uint32_t std_AssignedBuffer_createHandle(struct std_AssignedBuffer* self) {
+uint32_t std_Pool_createHandle(struct std_Pool* self) {
   //If there are free elements, pop that from the linked list
   if(self->freeList < self->capacity) {
     uint32_t result = self->freeList;
-    uint32_t* nextFree = std_AssignedBuffer_get(self, self->freeList);
+    uint32_t* nextFree = std_Pool_get(self, self->freeList);
     self->freeList = *nextFree;
     self->size++;
     return result;
@@ -55,8 +55,8 @@ uint32_t std_AssignedBuffer_createHandle(struct std_AssignedBuffer* self) {
   return self->capacity;
 }
 
-void std_AssignedBuffer_freeHandle(struct std_AssignedBuffer* self, uint32_t handle) {
-  uint32_t* freeSlot = std_AssignedBuffer_get(self, handle);
+void std_Pool_freeHandle(struct std_Pool* self, uint32_t handle) {
+  uint32_t* freeSlot = std_Pool_get(self, handle);
   if(!freeSlot) {
     return;
   }
@@ -73,11 +73,11 @@ void std_AssignedBuffer_freeHandle(struct std_AssignedBuffer* self, uint32_t han
   self->freeList = handle;
 }
 
-void* std_AssignedBuffer_get(struct std_AssignedBuffer* self, uint32_t handle) {
+void* std_Pool_get(struct std_Pool* self, uint32_t handle) {
   uint8_t* bytes = self->buffer;
   return handle < self->capacity ? &bytes[handle * self->elementSizeBytes] : NULL;
 }
 
-size_t std_AssignedBuffer_sizeBytes(const struct std_AssignedBuffer* self) {
+size_t std_Pool_sizeBytes(const struct std_Pool* self) {
   return self->elementSizeBytes * self->size;
 }

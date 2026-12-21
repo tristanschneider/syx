@@ -5,7 +5,7 @@
 
 //Container that assigns elements within a pool.
 //Users are expected to create handles then access by those handles.
-struct std_AssignedBuffer {
+struct std_Pool {
   uint32_t elementSizeBytes;
   uint32_t size;
   uint32_t capacity;
@@ -14,19 +14,19 @@ struct std_AssignedBuffer {
   void* buffer;
 };
 
-void std_AssignedBuffer_allocBuffer(
-  struct std_AssignedBuffer* self,
+void std_Pool_allocPool(
+  struct std_Pool* self,
   std_Allocator* alloc,
   uint32_t elementSize,
   uint32_t elementCount
 );
 
-void std_AssignedBuffer_dtor(
-  struct std_AssignedBuffer* self,
+void std_Pool_dtor(
+  struct std_Pool* self,
   std_Allocator* alloc
 );
 
-uint32_t std_AssignedBuffer_createHandle(struct std_AssignedBuffer* self);
-void std_AssignedBuffer_freeHandle(struct std_AssignedBuffer* self, uint32_t handle);
-void* std_AssignedBuffer_get(struct std_AssignedBuffer* self, uint32_t handle);
-size_t std_AssignedBuffer_sizeBytes(const struct std_AssignedBuffer* self);
+uint32_t std_Pool_createHandle(struct std_Pool* self);
+void std_Pool_freeHandle(struct std_Pool* self, uint32_t handle);
+void* std_Pool_get(struct std_Pool* self, uint32_t handle);
+size_t std_Pool_sizeBytes(const struct std_Pool* self);
