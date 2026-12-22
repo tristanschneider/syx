@@ -388,6 +388,15 @@ void sbx_PhaseIndexList_clear(struct sbx_PhaseIndexList* list) {
   list->size = 0;
 }
 
+void sbx_PhaseIndexList_eraseValue(struct sbx_PhaseIndexList* list, uint32_t value) {
+  for(uint32_t i = 0; i < list->size; ++i) {
+    if(list->array[i] == value) {
+      sbx_PhaseIndexList_swapRemove(list, i);
+      return;
+    }
+  }
+}
+
 void sbx_PhaseIndexList_sweepBegin(uint32_t* hole) {
   *hole = UINT32_MAX;
 }

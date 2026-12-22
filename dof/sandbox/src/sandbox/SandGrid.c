@@ -220,8 +220,18 @@ void sbx_addMovedToPhases(struct sbx_GrainStack* stack, uint32_t moved) {
   sbx_GrainStack_setNeedsWarmStart(stack, moved);
 }
 
+void sbx_removeMovedToPhases(struct sbx_GrainStack* stack, uint32_t moved) {
+  sbx_PhaseIndexList_eraseValue(sbx_GrainStack_getPhase(stack, SBX_GLI_INTEGRATION_PHASE), moved);
+  sbx_PhaseIndexList_eraseValue(sbx_GrainStack_getPhase(stack, SBX_GLI_SOLVE_PHASE), moved);
+}
+
+bool sbx_belongsInMovePhases(struct sbx_GrainStack* stack, uint32_t i) {
+  return sbx_GrainStack_shouldIntegrateI(stack, i) &&
+    sbx_GrainStack_isActive(stack, i);
+}
+
 void sbx_SandGrid_setGridGrain(sbx_SandGrid* grid, int32_t i, const sbx_SandGridGrain* value) {
-  const bool wasActive = sbx_GrainStack_isActive(&grid->stack, i);
+  const bool wasInMove = sbx_belongsInMovePhases(&grid->stack, i);
 
   struct sbx_SandGrain grain = {
     .type = value->shape.type,
@@ -229,8 +239,14 @@ void sbx_SandGrid_setGridGrain(sbx_SandGrid* grid, int32_t i, const sbx_SandGrid
   };
   sbx_GrainStack_setGrainI(&grid->stack, i, &grain, &grid->config.clearColor, &value->color);
 
-  if(sbx_GrainStack_shouldIntegrateI(&grid->stack, i) && !wasActive && sbx_GrainStack_isActive(&grid->stack, i)) {
-    sbx_addMovedToPhases(&grid->stack, i);
+  const bool isInMove = sbx_belongsInMovePhases(&grid->stack, i);
+  if(wasInMove != isInMove) {
+    if(isInMove) {
+      sbx_addMovedToPhases(&grid->stack, i);
+    }
+    else {
+      sbx_removeMovedToPhases(&grid->stack, i);
+    }
   }
 }
 
