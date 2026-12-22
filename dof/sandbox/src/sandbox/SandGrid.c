@@ -9,6 +9,7 @@
 #include <clm/quadrant.h>
 #include <clm/vec4.h>
 #include <std/Hash.h>
+#include <clm/constraint2.h>
 
 #include <stdio.h>
 
@@ -325,6 +326,12 @@ struct IslandData {
   uint8_t age;
 };
 
+struct JointDefinition {
+  float lambdaMin;
+  float lambdaMax;
+  float bias;
+};
+
 struct ConstraintPair {
   float* va;
   float* vb;
@@ -333,11 +340,7 @@ struct ConstraintPair {
   float ja;
   float jb;
 
-  float constraintMass;
-  float bias;
-  float lambdaMin;
-  float lambdaMax;
-  float lambdaSum;
+  struct clm_constraint_limits limits;
 };
 
 void sbx_ConstraintPair_setPair(
@@ -370,21 +373,18 @@ void sbx_ConstraintPair_setContact(
   //But the jacobian is the normal axis 1 or -1, meaning only the mass is relevant.
   //This can't be division by zero because a static pair should have been skipped by the caller.
   //TODO: this could be a lookup table if allowed mass range were limited
-  pair->constraintMass = 1.f / (pair->ma + pair->mb);
+  pair->limits.constraintMass = 1.f / (pair->ma + pair->mb);
 
-  pair->bias = 0;
-  pair->lambdaMin = 0;
-  pair->lambdaMax = FLT_MAX;
-  pair->lambdaSum = constraint->lambdaSum;
+  pair->limits.bias = 0;
+  pair->limits.lambdaMin = 0;
+  pair->limits.lambdaMax = FLT_MAX;
+  pair->limits.lambdaSum = constraint->lambdaSum;
 }
 
 float sbx_ConstraintPair_computeLambda(struct ConstraintPair* pair) {
-  const float lambda = (pair->bias - ((pair->ja * *pair->va) + (pair->jb * *pair->vb))) * pair->constraintMass;
-  const float prevLambda = pair->lambdaSum;
-  const float newSum = std_max(pair->lambdaMin, std_min(prevLambda + lambda, pair->lambdaMax));
-
-  pair->lambdaSum = newSum;
-  return newSum - prevLambda;
+  const float jva = pair->ja * *pair->va;
+  const float jvb = pair->jb * *pair->vb;
+  return clm_constraint_solve(&pair->limits, jva, jvb);
 }
 
 void sbx_ConstraintPair_applyImpulse(struct ConstraintPair* pair, float lambda) {
@@ -406,7 +406,7 @@ void sbx_ConstraintPair_applyImpulse(struct ConstraintPair* pair, float lambda) 
           .postVA = *pair.va,\
           .postVB = *pair.vb,\
           .lambda = lambda,\
-          .lambdaSum = pair.lambdaSum\
+          .lambdaSum = pair.limits.lambdaSum\
       })
 
 //Solve contact constraint
@@ -432,7 +432,7 @@ void sbx_SandGrid_solveIslandPair(void* userdata, uint32_t a, uint32_t b, int8_t
     const bool DO_WARM_START = true;
     if(DO_WARM_START) {
       //TODO: this isn't determining if there is a meaningful warm start vs first solve
-      sbx_ConstraintPair_applyImpulse(&pair, pair.lambdaSum);
+      sbx_ConstraintPair_applyImpulse(&pair, pair.limits.lambdaSum);
 
       //Compute error without applying another impulse, as warm start must apply to the entire island before real solve iterations.
       //Error calculation must clamp to lambda bounds for full correctness, although if it takes enough time perhaps just the pre-clamped lambda could be used.
@@ -445,11 +445,11 @@ void sbx_SandGrid_solveIslandPair(void* userdata, uint32_t a, uint32_t b, int8_t
       return;
     }
 
-    pair.lambdaSum = 0.f;
+    pair.limits.lambdaSum = 0.f;
   }
 
   const float lambda = sbx_ConstraintPair_computeLambda(&pair);
-  constraint->lambdaSum = pair.lambdaSum;
+  constraint->lambdaSum = pair.limits.lambdaSum;
 
   sbx_ConstraintPair_applyImpulse(&pair, lambda);
 

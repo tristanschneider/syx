@@ -48,6 +48,10 @@ inline clm_vec2 clm_vec2_rotate(const clm_vec2* v, const clm_vec2* rot) {
   );
 }
 
+inline clm_vec2 clm_vec2_neg(const clm_vec2* v) {
+  return clm_vec2_ctor(-v->x, -v->y);
+}
+
 inline clm_vec2 clm_vec2_scale(const clm_vec2* v, float s) {
   return clm_vec2_ctor(v->x * s, v->y * s);
 }
