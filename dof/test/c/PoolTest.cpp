@@ -8,6 +8,10 @@ extern "C" {
 using namespace Microsoft::VisualStudio::CppUnitTestFramework;
 
 namespace Test {
+  void check() {
+    Assert::IsTrue(_CrtCheckMemory());
+  }
+
   TEST_CLASS(PoolTest) {
     static constexpr int DEFAULT_SIZE = 3;
     class TestBuffer {
@@ -24,6 +28,46 @@ namespace Test {
         void* result = std_Pool_get(*this, handle);
         Assert::IsNotNull(result);
         return *static_cast<int32_t*>(result);
+      }
+
+      operator std_Pool*() {
+        return &buffer;
+      }
+
+      TestAllocator alloc;
+      struct std_Pool buffer{ 0 };
+    };
+
+    class TestLink {
+    public:
+      TestLink(int size = DEFAULT_SIZE) {
+        std_LinkedPool_allocPool(*this, alloc, sizeof(int32_t), static_cast<uint32_t>(size));
+      }
+
+      ~TestLink() {
+        std_LinkedPool_dtor(*this, alloc);
+      }
+
+      int32_t& getOrAssert(uint32_t handle) {
+        void* result = std_LinkedPool_get(*this, handle);
+        Assert::IsNotNull(result);
+        return *static_cast<int32_t*>(result);
+      }
+
+      void assertNull(uint32_t handle) {
+        Assert::IsNull(std_LinkedPool_get(*this, handle));
+      }
+
+      void assertEraseNext(uint32_t handle) {
+        Assert::IsTrue(std_LinkedPool_eraseNext(*this, handle));
+      }
+
+      uint32_t next(uint32_t handle) {
+        uint32_t nextHandle = std_LinkedPool_next(*this, handle);
+        void* next = std_LinkedPool_get(*this, nextHandle);
+        void* pNext = std_LinkedPool_nextPtr(*this, std_LinkedPool_get(*this, handle));
+        Assert::AreEqual(next, pNext, L"Both nexts should always agree");
+        return nextHandle;
       }
 
       operator std_Pool*() {
@@ -83,6 +127,42 @@ namespace Test {
       for(int i = 0; i < DEFAULT_SIZE; ++i) {
         b.getOrAssert(std_Pool_createHandle(b));
       }
+    }
+
+    TEST_METHOD(LinkedPoolBasic) {
+      TestLink link;
+      uint32_t a = std_LinkedPool_createHandle(link);
+      uint32_t b = std_LinkedPool_createHandle(link);
+      uint32_t c = std_LinkedPool_createHandle(link);
+
+      //Empty list has no next
+      link.assertNull(link.next(a));
+
+      //Erasing empty list returns false
+      Assert::IsFalse(std_LinkedPool_eraseNext(link, a));
+
+      //Insert matches next
+      std_LinkedPool_insert(link, a, b);
+      Assert::AreEqual(b, link.next(a));
+
+      //Erasing end of the list works
+      link.assertEraseNext(a);
+      link.assertNull(link.next(a));
+
+      //Create a->b->c
+      std_LinkedPool_insert(link, a, c);
+      std_LinkedPool_insert(link, a, b);
+
+      Assert::AreEqual(b, link.next(a));
+      Assert::AreEqual(c, link.next(b));
+
+      //Erase from middle of the list a->[b]->c
+      link.assertEraseNext(a);
+      Assert::AreEqual(c, link.next(a));
+
+      //Erase the rest of it, same as above a->[c]
+      link.assertEraseNext(a);
+      link.assertNull(link.next(a));
     }
   };
 }

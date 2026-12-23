@@ -79,5 +79,87 @@ void* std_Pool_get(struct std_Pool* self, uint32_t handle) {
 }
 
 size_t std_Pool_sizeBytes(const struct std_Pool* self) {
-  return self->elementSizeBytes * self->size;
+  return self->elementSizeBytes * self->capacity;
+}
+
+const uint32_t STD_LINKED_END = UINT32_MAX;
+
+struct std_LinkedHeader {
+  uint32_t next;
+};
+
+void std_LinkedPool_allocPool(
+  struct std_Pool* self,
+  std_Allocator* alloc,
+  uint32_t elementSize,
+  uint32_t elementCount
+) {
+  std_Pool_allocPool(self, alloc, elementSize + sizeof(struct std_LinkedHeader), elementCount);
+}
+
+void std_LinkedPool_dtor(
+  struct std_Pool* self,
+  std_Allocator* alloc
+) {
+  std_Pool_dtor(self, alloc);
+}
+
+uint32_t std_LinkedPool_createHandle(struct std_Pool* self) {
+  uint32_t result = std_Pool_createHandle(self);
+  //Clear the linked list head since only the inner contents will be returned to the user
+  struct std_LinkedHeader* header = std_Pool_get(self, result);
+  if(header) {
+    header->next = STD_LINKED_END;
+  }
+  return result;
+}
+
+void std_LinkedPool_freeHandle(struct std_Pool* self, uint32_t handle) {
+  //Assert that this doesn't have forward links, this can't know if something else is pointing at it.
+  STD_ASSERT(!std_Pool_get(self, handle) || ((struct std_LinkedHeader*)std_Pool_get(self, handle))->next == STD_LINKED_END && "Must not be an active link");
+  std_Pool_freeHandle(self, handle);
+}
+
+void* std_LinkedPool_get(struct std_Pool* self, uint32_t handle) {
+  struct std_LinkedHeader* result = std_Pool_get(self, handle);
+  return result ? result + 1 : NULL;
+}
+
+uint32_t std_LinkedPool_next(struct std_Pool* self, uint32_t handle) {
+  struct std_LinkedHeader* result = std_Pool_get(self, handle);
+  return result ? result->next : STD_LINKED_END;
+}
+
+void* std_LinkedPool_nextPtr(struct std_Pool* self, void* node) {
+  if(!node) {
+    return NULL;
+  }
+  struct std_LinkedHeader* header = node;
+  header -= 1;
+  return std_LinkedPool_get(self, header->next);
+}
+
+void std_LinkedPool_insert(struct std_Pool* self, uint32_t head, uint32_t insert) {
+  struct std_LinkedHeader* headNode = std_Pool_get(self, head);
+  struct std_LinkedHeader* insertNode = std_Pool_get(self, insert);
+  if(headNode && insertNode) {
+    uint32_t oldNext = headNode->next;
+    headNode->next = insert;
+    insertNode->next = oldNext;
+  }
+}
+
+bool std_LinkedPool_eraseNext(struct std_Pool* self, uint32_t head) {
+  struct std_LinkedHeader* headNode = std_Pool_get(self, head);
+  struct std_LinkedHeader* toErase = headNode ? std_Pool_get(self, headNode->next) : NULL;
+  if(toErase) {
+    headNode->next = toErase->next;
+    toErase->next = STD_LINKED_END;
+    return true;
+  }
+  return false;
+}
+
+size_t std_LinkedPool_sizeBytes(const struct std_Pool* self) {
+  return std_Pool_sizeBytes(self);
 }
