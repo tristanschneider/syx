@@ -57,6 +57,7 @@ struct sbx_InitLayerData {
   //Sizes from the ctor
   size_t userCount;
   size_t internalCount;
+  bool writeDefaults;
 };
 
 // Initialize a layer with internal storage size and no layer data
@@ -75,11 +76,20 @@ size_t sbx_initUserLayer(struct sbx_InitLayerData* layer) {
 }
 
 size_t sbx_initPhase(struct sbx_InitLayerData* layer) {
+  const size_t result = sbx_initInternalLayer(layer);
   if(layer->layer && layer->layerData) {
-    *layer->layer = layer->buffer;
     layer->layerData->phase.array = *layer->layer;
   }
-  return layer->traits.stride * layer->internalCount;
+  return result;
+}
+
+//Regular layer with default value max bits so uninitialized ids map to out of range indices
+size_t sbx_initIDToIndex(struct sbx_InitLayerData* layer) {
+  const size_t result = sbx_initInternalLayer(layer);
+  if(layer->writeDefaults && layer->layer) {
+    memset(*layer->layer, 255, result);
+  }
+  return result;
 }
 
 struct sbx_LayerTraits sbx_GrainStack_getLayerTraits(enum sbx_GrainLayer layer) {
@@ -112,13 +122,21 @@ struct sbx_LayerTraits sbx_GrainStack_getLayerTraits(enum sbx_GrainLayer layer) 
   return none;
 }
 
-void sbx_GrainStack_ctor(struct sbx_GrainStack* dst, uint8_t* buffer, uint32_t userWidth, uint32_t userHeight, size_t* bufferSizeInOut) {
+void sbx_GrainStack_ctor(
+  struct sbx_GrainStack* dst,
+  uint8_t* buffer,
+  uint32_t userWidth,
+  uint32_t userHeight,
+  bool initDefaults,
+  size_t* bufferSizeInOut
+) {
   STD_ASSERT(bufferSizeInOut);
 
   size_t requiredBytes = 0;
   struct sbx_InitLayerData initData = {
     .userCount = userWidth * userHeight,
-    .internalCount = (userWidth + SENTRY_PADDING) * (userHeight + SENTRY_PADDING)
+    .internalCount = (userWidth + SENTRY_PADDING) * (userHeight + SENTRY_PADDING),
+    .writeDefaults = initDefaults
   };
   for(int i = 0; i < SBX_GL_COUNT; ++i) {
     initData.traits = sbx_GrainStack_getLayerTraits(i);
@@ -161,6 +179,12 @@ clm_vec2 sbx_GrainStack_itoxyf(const struct sbx_GrainStack* stack, uint32_t ii) 
     -0.5f + (float)(ii % stack->internalWidth),
     -0.5f + (float)(ii / stack->internalWidth)
   );
+}
+
+void sbx_GrainStack_itoxyi(const struct sbx_GrainStack* stack, uint32_t ii, uint32_t* resultX, uint32_t* resultY) {
+  //Compute internal xy then shift down one to make it user space
+  *resultX = (ii % stack->internalWidth) - 1;
+  *resultY = (ii / stack->internalWidth) - 1;
 }
 
 uint32_t sbx_GrainStack_uxytoi(const struct sbx_GrainStack* stack, uint32_t ux, uint32_t uy) {
@@ -223,6 +247,43 @@ void sbx_GrainStack_assignIslandRoot(struct sbx_GrainStack* stack, uint32_t ii) 
 uint8_t sbx_GrainStack_getIslandIterations(const struct sbx_GrainStack* stack, uint32_t ii) {
   sbx_ConstraintStorageT* storage = stack->layers[SBX_GLI_CONSTRAINT_STORAGE];
   return storage[ii].islandIterations;
+}
+
+uint32_t sbx_GrainStack_tryGetID(const struct sbx_GrainStack* stack, uint32_t ii) {
+  sbx_IndexToIdT* idmap = stack->layers[SBX_GLI_INDEX_TO_ID];
+  return idmap[ii];
+}
+
+uint32_t sbx_generateID(struct sbx_GrainStack* grid) {
+  //Increment to generate ids but never assign invalid
+  uint32_t result = ++grid->idGen;
+  return sbx_GrainStack_isValidID(result) ? result : ++grid->idGen;
+}
+
+uint32_t sbx_GrainStack_getOrCreateID(struct sbx_GrainStack* stack, uint32_t ii) {
+  uint32_t result = sbx_GrainStack_tryGetID(stack, ii);
+  if(sbx_GrainStack_isValidID(result)) {
+    return result;
+  }
+
+  //Generate a new id, assign its mappings both ways and return it.
+  //The mappings will be kept up to date by moveI
+  result = sbx_generateID(stack);
+  sbx_IndexToIdT* toID = stack->layers[SBX_GLI_INDEX_TO_ID];
+  sbx_IdToIndexT* fromID = stack->layers[SBX_GLI_ID_TO_INDEX];
+  toID[ii] = result;
+  fromID[result] = ii;
+  return result;
+}
+
+uint32_t sbx_GrainStack_iIndexFromID(struct sbx_GrainStack* stack, uint32_t id) {
+  sbx_IdToIndexT* fromID = stack->layers[SBX_GLI_ID_TO_INDEX];
+  //Returns the internal index mapped to this id. If it is unmapped, it is an out of range index as ensured by writeDefaults from the layer traits.
+  return fromID[id];
+}
+
+bool sbx_GrainStack_isValidID(uint32_t id) {
+  return id != 0;
 }
 
 bool sbx_GrainStack_shouldIntegrateI(const struct sbx_GrainStack* stack, uint32_t ii) {

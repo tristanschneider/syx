@@ -139,24 +139,26 @@ void sbx_initGrainStack(
   struct sbx_SandGrid* grid,
   int32_t width,
   int32_t height,
-  size_t dstSize
+  size_t dstSize,
+  bool initDefaults
 ) {
   //Start of extra data packed onto the end of the grid struct
   uint8_t* extra = (uint8_t*)(void*)(grid + 1);
   dstSize -= sizeof(struct sbx_SandGrid);
   const size_t prevSize = dstSize;
-  sbx_GrainStack_ctor(&grid->stack, extra, width, height, &dstSize);
+  sbx_GrainStack_ctor(&grid->stack, extra, width, height, initDefaults, &dstSize);
   STD_ASSERT(prevSize >= dstSize && "Should always have enough size");
 }
 
 struct sbx_SandGrid* sbx_SandGrid_ctor(std_Allocator* alloc, struct sbx_SandGridConfig config) {
   const int32_t gridBytes = sizeof(struct sbx_SandGrid);
   size_t stackBytes = 0;
-  sbx_GrainStack_ctor(NULL, NULL, config.width, config.height, &stackBytes);
+  sbx_GrainStack_ctor(NULL, NULL, config.width, config.height, false, &stackBytes);
   const size_t sizeBytes = gridBytes + stackBytes;
 
   struct sbx_SandGrid* result = std_Allocator_zalloc(alloc, sizeBytes);
-  sbx_initGrainStack(result, config.width, config.height, sizeBytes);
+  const bool initDefaults = true;
+  sbx_initGrainStack(result, config.width, config.height, initDefaults, sizeBytes);
 
   result->sizeBytes = sizeBytes;
   result->config = config;
@@ -203,7 +205,8 @@ void sbx_SandGrid_copy(
   }
 
   memcpy(dst, src, src->sizeBytes);
-  sbx_initGrainStack(dst, dst->config.width, dst->config.height, dstSize);
+  const bool initDefaults = false;
+  sbx_initGrainStack(dst, dst->config.width, dst->config.height, initDefaults, dstSize);
 }
 
 size_t sbx_SandGrid_sizeBytes(const struct sbx_SandGrid* grid) {
@@ -212,6 +215,7 @@ size_t sbx_SandGrid_sizeBytes(const struct sbx_SandGrid* grid) {
 
 struct sbx_InsertData {
   bool result;
+  bool generateID;
   //Never null
   const struct sbx_SandGridGrain* toInsert;
   //Number of elements in `toInsert`
@@ -219,9 +223,8 @@ struct sbx_InsertData {
   //Current index into `toInsert` within iteration callback
   int32_t insertIndex;
 };
-typedef struct sbx_InsertData sbx_InsertData;
 
-const struct sbx_SandGridGrain* sbx_InsertData_getAndAdvanceInput(sbx_InsertData* data) {
+const struct sbx_SandGridGrain* sbx_InsertData_getAndAdvanceInput(struct sbx_InsertData* data) {
   const struct sbx_SandGridGrain* result = &data->toInsert[data->insertIndex];
   if(data->insertIndex + 1 < data->insertCount) {
     ++data->insertIndex;
@@ -245,7 +248,7 @@ bool sbx_belongsInMovePhases(struct sbx_GrainStack* stack, uint32_t i) {
     sbx_GrainStack_isActive(stack, i);
 }
 
-void sbx_SandGrid_setGridGrain(struct sbx_SandGrid* grid, int32_t i, const struct sbx_SandGridGrain* value) {
+void sbx_SandGrid_setGridGrain(struct sbx_SandGrid* grid, int32_t i, const struct sbx_SandGridGrain* value, bool assignID) {
   const bool wasInMove = sbx_belongsInMovePhases(&grid->stack, i);
 
   struct sbx_SandGrain grain = {
@@ -263,22 +266,34 @@ void sbx_SandGrid_setGridGrain(struct sbx_SandGrid* grid, int32_t i, const struc
       sbx_removeMovedToPhases(&grid->stack, i);
     }
   }
+  if(assignID) {
+    sbx_GrainStack_getOrCreateID(&grid->stack, i);
+  }
 }
 
 void sbx_SandGrid_tryInsert(const sbx_GrainIt* it) {
-  sbx_InsertData* data = it->data;
+  struct sbx_InsertData* data = it->data;
   const struct sbx_SandGridGrain* input = sbx_InsertData_getAndAdvanceInput(data);
 
   //Insert if empty
   if(sbx_GrainStack_isVacant(&it->grid->stack, it->e)) {
     //Any insert counts as success
     data->result = true;
-    sbx_SandGrid_setGridGrain(it->grid, it->e, input);
+    sbx_SandGrid_setGridGrain(it->grid, it->e, input, data->generateID);
   }
 }
 
 void sbx_SandGrid_replace(const sbx_GrainIt* it) {
-  sbx_SandGrid_setGridGrain(it->grid, it->e, sbx_InsertData_getAndAdvanceInput(it->data));
+  struct sbx_InsertData* data = it->data;
+  sbx_SandGrid_setGridGrain(it->grid, it->e, sbx_InsertData_getAndAdvanceInput(it->data), data->generateID);
+}
+
+bool sbx_SandGrid_isValidID(uint32_t id) {
+  return sbx_GrainStack_isValidID(id);
+}
+
+bool sbx_SandGrid_isValidIIndex(const struct sbx_SandGrid* grid, uint32_t ii) {
+  return ii < grid->stack.internalCount;
 }
 
 bool sbx_SandGrid_isValidRect(const struct sbx_SandGrid* grid, const clm_irect* rect) {
@@ -290,15 +305,16 @@ void sbx_SandGrid_assertRect(const struct sbx_SandGrid* grid, const clm_irect* r
 }
 
 void sbx_SandGrid_assertIIndex(const struct sbx_SandGrid* grid, uint32_t ii) {
-  STD_ASSERT(ii < grid->stack.internalCount);
+  STD_ASSERT(sbx_SandGrid_isValidIIndex(grid, ii));
 }
 
 bool sbx_SandGrid_insert(const struct sbx_SandGridInsertOps* ops) {
   sbx_SandGrid_assertRect(ops->grid, ops->rect);
   struct sbx_SandGridGrain empty = { 0 };
-  sbx_InsertData data = {
+  struct sbx_InsertData data = {
     .toInsert = ops->grainCount && ops->grains ? ops->grains : &empty,
     .insertCount = ops->grainCount && ops->grains ? ops->grainCount : 1,
+    .generateID = ops->generateID
   };
 
   switch(ops->mode) {
@@ -685,7 +701,8 @@ void sbx_doQuery(const sbx_GrainIt* it) {
     .shape = grain->type,
     .color = *sbx_GrainStack_getColorIC(&it->grid->stack, it->e),
     .index = it->e,
-    .mass = grain->inverseMass ? (uint8_t)(1.0f/grain->inverseMass) : 0
+    .mass = grain->inverseMass ? (uint8_t)(1.0f/grain->inverseMass) : 0,
+    .id = sbx_GrainStack_tryGetID(&it->grid->stack, it->e)
   };
   (*result)++;
 }
@@ -698,6 +715,16 @@ void sbx_SandGrid_query(struct sbx_SandGrid* grid, const clm_irect* rect, struct
 void sbx_SandGrid_queryConstraints(struct sbx_SandGrid* grid, uint32_t ii, struct sbx_ConstraintSlot* dst, size_t dstCount) {
   sbx_SandGrid_assertIIndex(grid, ii);
   sbx_GrainStack_copyConstraintSlots(&grid->stack, ii, dst, dstCount);
+}
+
+clm_irect sbx_SandGrid_findID(struct sbx_SandGrid* grid, uint32_t id) {
+  return sbx_SandGrid_iiToRect(grid, sbx_GrainStack_iIndexFromID(&grid->stack, id));
+}
+
+clm_irect sbx_SandGrid_iiToRect(const struct sbx_SandGrid* grid, uint32_t ii) {
+  uint32_t x, y;
+  sbx_GrainStack_itoxyi(&grid->stack, ii, &x, &y);
+  return clm_irect_fromMinSize((int)x, (int)y, 1, 1);
 }
 
 clm_irect sbx_SandGrid_clipToGrid(const struct sbx_SandGrid* grid, const clm_irect* toClip) {

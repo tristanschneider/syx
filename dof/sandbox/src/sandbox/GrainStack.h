@@ -72,17 +72,27 @@ struct sbx_GrainStack {
   uint32_t internalWidth;
   uint32_t internalCount;
   uint32_t userCount;
+  uint32_t idGen;
 };
 
 //Assign the array pointers of the grain stack into buffer. Contents are expected to be zero-initialized.
 //Buffer size on input should be the available size and on output will be the required size for the stack.
 //If the size was too small, the pointers will not be assigned and the buffer parameter ignored.
-void sbx_GrainStack_ctor(struct sbx_GrainStack* dst, uint8_t* buffer, uint32_t userWidth, uint32_t userHeight, size_t* bufferSizeInOut);
+void sbx_GrainStack_ctor(
+  struct sbx_GrainStack* dst,
+  uint8_t* buffer,
+  uint32_t userWidth,
+  uint32_t userHeight,
+  bool initDefaults,
+  size_t* bufferSizeInOut);
+//Write default values to layers. Separate from ctor as that only links the pointers to a potentially preexisting buffer.
+void sbx_GrainStack_initLayerDefaults(struct sbx_GrainStack* dst);
 
 //Convert internal space index to user space index
 uint32_t sbx_GrainStack_itou(const struct sbx_GrainStack* stack, uint32_t ii);
 //Internal space index to xy float coordinates, center of cell
 clm_vec2 sbx_GrainStack_itoxyf(const struct sbx_GrainStack* stack, uint32_t ii);
+void sbx_GrainStack_itoxyi(const struct sbx_GrainStack* stack, uint32_t ii, uint32_t* resultX, uint32_t* resultY);
 //Convert user space index to internal space index
 //uint32_t sbx_GrainStack_utoi(const struct sbx_GrainStack* stack, uint32_t ui);
 //Convert user space xy coordinates to internal index
@@ -106,6 +116,12 @@ bool sbx_GrainStack_isIslandRoot(const struct sbx_GrainStack* stack, uint32_t ii
 bool sbx_GrainStack_addIslandIteration(struct sbx_GrainStack* stack, uint32_t ii, uint8_t maxIterations);
 void sbx_GrainStack_assignIslandRoot(struct sbx_GrainStack* stack, uint32_t ii);
 uint8_t sbx_GrainStack_getIslandIterations(const struct sbx_GrainStack* stack, uint32_t ii);
+
+uint32_t sbx_GrainStack_tryGetID(const struct sbx_GrainStack* stack, uint32_t ii);
+uint32_t sbx_GrainStack_getOrCreateID(struct sbx_GrainStack* stack, uint32_t ii);
+//Take ID from getOrCreateID and return the corresponding internal index. Returns out of bounds index if mapping didn't exist.
+uint32_t sbx_GrainStack_iIndexFromID(struct sbx_GrainStack* stack, uint32_t id);
+bool sbx_GrainStack_isValidID(uint32_t id);
 
 void sbx_GrainStack_moveI(struct sbx_GrainStack* stack, uint32_t srcII, uint32_t dstII, const clm_byte4* clearColor);
 

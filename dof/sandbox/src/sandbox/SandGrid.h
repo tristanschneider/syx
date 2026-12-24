@@ -43,6 +43,7 @@ struct sbx_SandQueryResult {
   struct sbx_SandGridShape shape;
   clm_byte4 color;
   uint32_t index;
+  uint32_t id;
   uint8_t mass;
 };
 
@@ -85,11 +86,16 @@ void sbx_SandGrid_applyImpulse(struct sbx_SandGrid* grid, const clm_irect* rect,
 //Get an rgba bitmap of the size specified by sbx_SandGridConfig
 const clm_byte4* sbx_SandGrid_getTexture(const struct sbx_SandGrid* grid);
 
+bool sbx_SandGrid_isValidID(uint32_t id);
+bool sbx_SandGrid_isValidIIndex(const struct sbx_SandGrid* grid, uint32_t ii);
 bool sbx_SandGrid_isValidRect(const struct sbx_SandGrid* grid, const clm_irect* rect);
 clm_irect sbx_SandGrid_clipToGrid(const struct sbx_SandGrid* grid, const clm_irect* toClip);
+clm_irect sbx_SandGrid_iiToRect(const struct sbx_SandGrid* grid, uint32_t ii);
 //Query the region of `rect` and put the results in `result`. Area must be within grid.
 void sbx_SandGrid_query(struct sbx_SandGrid* grid, const clm_irect* rect, struct sbx_SandQueryResult* result);
 void sbx_SandGrid_queryConstraints(struct sbx_SandGrid* grid, uint32_t ii, struct sbx_ConstraintSlot* dst, size_t dstCount);
+//Find by ID previously returned by query. Returns an empty rect if not found.
+clm_irect sbx_SandGrid_findID(struct sbx_SandGrid* grid, uint32_t id);
 
 void sbx_SandGrid_diagnosticUpdate(struct sbx_SandGrid* grid, struct sbx_SandGridDiagnostics* diag);
 struct sbx_IslandQueryResult sbx_SandGrid_queryIsland(struct sbx_SandGrid* grid, uint32_t ii);
