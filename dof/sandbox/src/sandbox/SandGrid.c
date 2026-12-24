@@ -95,12 +95,12 @@ struct sbx_SandGrid {
   sbx_CollisionNeighbors collisionNeighbors[CLM_QUADRANT_COUNT];
   struct sbx_AllCollisionNeighbors allCollisionNeighbors;
   clm_irect rect;
-  sbx_SandGridConfig config;
+  struct sbx_SandGridConfig config;
   uint8_t age;
 };
 
 struct sbx_GrainIt {
-  sbx_SandGrid* grid;
+  struct sbx_SandGrid* grid;
   void* data;
   //Index into grid->grains. grid-bitmap requires sbx_grainToBitmap
   int32_t e;
@@ -112,7 +112,12 @@ typedef struct sbx_GrainIt sbx_GrainIt;
 
 typedef void(*sbx_GrainIterator)(const sbx_GrainIt*);
 
-void sbx_iterate_grains(sbx_SandGrid* grid, const clm_irect* rect, sbx_GrainIterator callback, void* userdata) {
+void sbx_iterate_grains(
+  struct sbx_SandGrid* grid,
+  const clm_irect* rect,
+  sbx_GrainIterator callback,
+  void* userdata
+) {
   //Intersect to ensure rect is within grid
   const clm_irect it = clm_irect_intersect(&grid->rect, rect);
   sbx_GrainIt data;
@@ -130,22 +135,27 @@ void sbx_iterate_grains(sbx_SandGrid* grid, const clm_irect* rect, sbx_GrainIter
 }
 
 //Link internal pointers within GrainStack to the buffer off the end of SandGrid
-void sbx_initGrainStack(sbx_SandGrid* grid, int32_t width, int32_t height, size_t dstSize) {
+void sbx_initGrainStack(
+  struct sbx_SandGrid* grid,
+  int32_t width,
+  int32_t height,
+  size_t dstSize
+) {
   //Start of extra data packed onto the end of the grid struct
   uint8_t* extra = (uint8_t*)(void*)(grid + 1);
-  dstSize -= sizeof(sbx_SandGrid);
+  dstSize -= sizeof(struct sbx_SandGrid);
   const size_t prevSize = dstSize;
   sbx_GrainStack_ctor(&grid->stack, extra, width, height, &dstSize);
   STD_ASSERT(prevSize >= dstSize && "Should always have enough size");
 }
 
-sbx_SandGrid* sbx_SandGrid_ctor(std_Allocator* alloc, sbx_SandGridConfig config) {
-  const int32_t gridBytes = sizeof(sbx_SandGrid);
+struct sbx_SandGrid* sbx_SandGrid_ctor(std_Allocator* alloc, struct sbx_SandGridConfig config) {
+  const int32_t gridBytes = sizeof(struct sbx_SandGrid);
   size_t stackBytes = 0;
   sbx_GrainStack_ctor(NULL, NULL, config.width, config.height, &stackBytes);
   const size_t sizeBytes = gridBytes + stackBytes;
 
-  sbx_SandGrid* result = std_Allocator_zalloc(alloc, sizeBytes);
+  struct sbx_SandGrid* result = std_Allocator_zalloc(alloc, sizeBytes);
   sbx_initGrainStack(result, config.width, config.height, sizeBytes);
 
   result->sizeBytes = sizeBytes;
@@ -179,7 +189,11 @@ sbx_SandGrid* sbx_SandGrid_ctor(std_Allocator* alloc, sbx_SandGridConfig config)
   return result;
 }
 
-void sbx_SandGrid_copy(const sbx_SandGrid* src, sbx_SandGrid* dst, size_t* sizeInOut) {
+void sbx_SandGrid_copy(
+  const struct sbx_SandGrid* src,
+  struct sbx_SandGrid* dst,
+  size_t* sizeInOut
+) {
   STD_ASSERT(sizeInOut);
   const size_t dstSize = *sizeInOut;
   *sizeInOut = src->sizeBytes;
@@ -192,14 +206,14 @@ void sbx_SandGrid_copy(const sbx_SandGrid* src, sbx_SandGrid* dst, size_t* sizeI
   sbx_initGrainStack(dst, dst->config.width, dst->config.height, dstSize);
 }
 
-size_t sbx_SandGrid_sizeBytes(const sbx_SandGrid* grid) {
+size_t sbx_SandGrid_sizeBytes(const struct sbx_SandGrid* grid) {
   return grid->sizeBytes;
 }
 
 struct sbx_InsertData {
   bool result;
   //Never null
-  const sbx_SandGridGrain* toInsert;
+  const struct sbx_SandGridGrain* toInsert;
   //Number of elements in `toInsert`
   const int32_t insertCount;
   //Current index into `toInsert` within iteration callback
@@ -207,8 +221,8 @@ struct sbx_InsertData {
 };
 typedef struct sbx_InsertData sbx_InsertData;
 
-const sbx_SandGridGrain* sbx_InsertData_getAndAdvanceInput(sbx_InsertData* data) {
-  const sbx_SandGridGrain* result = &data->toInsert[data->insertIndex];
+const struct sbx_SandGridGrain* sbx_InsertData_getAndAdvanceInput(sbx_InsertData* data) {
+  const struct sbx_SandGridGrain* result = &data->toInsert[data->insertIndex];
   if(data->insertIndex + 1 < data->insertCount) {
     ++data->insertIndex;
   }
@@ -231,7 +245,7 @@ bool sbx_belongsInMovePhases(struct sbx_GrainStack* stack, uint32_t i) {
     sbx_GrainStack_isActive(stack, i);
 }
 
-void sbx_SandGrid_setGridGrain(sbx_SandGrid* grid, int32_t i, const sbx_SandGridGrain* value) {
+void sbx_SandGrid_setGridGrain(struct sbx_SandGrid* grid, int32_t i, const struct sbx_SandGridGrain* value) {
   const bool wasInMove = sbx_belongsInMovePhases(&grid->stack, i);
 
   struct sbx_SandGrain grain = {
@@ -253,7 +267,7 @@ void sbx_SandGrid_setGridGrain(sbx_SandGrid* grid, int32_t i, const sbx_SandGrid
 
 void sbx_SandGrid_tryInsert(const sbx_GrainIt* it) {
   sbx_InsertData* data = it->data;
-  const sbx_SandGridGrain* input = sbx_InsertData_getAndAdvanceInput(data);
+  const struct sbx_SandGridGrain* input = sbx_InsertData_getAndAdvanceInput(data);
 
   //Insert if empty
   if(sbx_GrainStack_isVacant(&it->grid->stack, it->e)) {
@@ -267,21 +281,21 @@ void sbx_SandGrid_replace(const sbx_GrainIt* it) {
   sbx_SandGrid_setGridGrain(it->grid, it->e, sbx_InsertData_getAndAdvanceInput(it->data));
 }
 
-bool sbx_SandGrid_isValidRect(const sbx_SandGrid* grid, const clm_irect* rect) {
+bool sbx_SandGrid_isValidRect(const struct sbx_SandGrid* grid, const clm_irect* rect) {
   return grid->config.width >= rect->maxX && grid->config.height >= rect->maxY;
 }
 
-void sbx_SandGrid_assertRect(const sbx_SandGrid* grid, const clm_irect* rect) {
+void sbx_SandGrid_assertRect(const struct sbx_SandGrid* grid, const clm_irect* rect) {
   STD_ASSERT(sbx_SandGrid_isValidRect(grid, rect));
 }
 
-void sbx_SandGrid_assertIIndex(const sbx_SandGrid* grid, uint32_t ii) {
+void sbx_SandGrid_assertIIndex(const struct sbx_SandGrid* grid, uint32_t ii) {
   STD_ASSERT(ii < grid->stack.internalCount);
 }
 
-bool sbx_SandGrid_insert(const sbx_SandGridInsertOps* ops) {
+bool sbx_SandGrid_insert(const struct sbx_SandGridInsertOps* ops) {
   sbx_SandGrid_assertRect(ops->grid, ops->rect);
-  sbx_SandGridGrain empty = { 0 };
+  struct sbx_SandGridGrain empty = { 0 };
   sbx_InsertData data = {
     .toInsert = ops->grainCount && ops->grains ? ops->grains : &empty,
     .insertCount = ops->grainCount && ops->grains ? ops->grainCount : 1,
@@ -299,11 +313,11 @@ bool sbx_SandGrid_insert(const sbx_SandGridInsertOps* ops) {
   return data.result;
 }
 
-const clm_byte4* sbx_SandGrid_getTexture(const sbx_SandGrid* grid) {
+const clm_byte4* sbx_SandGrid_getTexture(const struct sbx_SandGrid* grid) {
   return sbx_GrainStack_getColorUC(&grid->stack, 0);
 }
 
-void sbx_SandGrid_integration_phase(sbx_SandGrid* grid, struct sbx_PhaseIndexList* list, float dt) {
+void sbx_SandGrid_integration_phase(struct sbx_SandGrid* grid, struct sbx_PhaseIndexList* list, float dt) {
   const clm_vec2 gravity = clm_vec2_scale(&grid->config.gravity, dt);
 
   for(uint32_t i = 0; i < list->size; ++i) {
@@ -324,12 +338,6 @@ struct IslandData {
   struct sbx_GrainStack* stack;
   struct sbx_SandGridDiagnostics* diag;
   uint8_t age;
-};
-
-struct JointDefinition {
-  float lambdaMin;
-  float lambdaMax;
-  float bias;
 };
 
 struct ConstraintPair {
@@ -460,7 +468,7 @@ void sbx_SandGrid_solveIslandPair(void* userdata, uint32_t a, uint32_t b, int8_t
 
 //Return value indicates if it was newly visited, not that it was added to the list
 bool sbx_tryVisitIslandNode(
-  sbx_SandGrid* grid,
+  struct sbx_SandGrid* grid,
   struct sbx_PhaseIndexList* temp,
   uint32_t node,
   uint8_t age,
@@ -482,7 +490,7 @@ bool sbx_tryVisitIslandNode(
 
 uint32_t sbx_SandGrid_visitIsland(
   void* data,
-  sbx_SandGrid* grid,
+  struct sbx_SandGrid* grid,
   uint32_t islandRoot,
   uint8_t age,
   void (*visitConstraint)(void*, uint32_t, uint32_t, int8_t, int8_t)
@@ -530,11 +538,11 @@ uint32_t sbx_SandGrid_visitIsland(
   return persistentRoot;
 }
 
-uint32_t sbx_SandGrid_solveIsland(struct IslandData* data, sbx_SandGrid* grid, uint32_t islandRoot, uint8_t age) {
+uint32_t sbx_SandGrid_solveIsland(struct IslandData* data, struct sbx_SandGrid* grid, uint32_t islandRoot, uint8_t age) {
   return sbx_SandGrid_visitIsland(data, grid, islandRoot, age, &sbx_SandGrid_solveIslandPair);
 }
 
-void sbx_SandGrid_solve_phase(sbx_SandGrid* grid, struct sbx_PhaseIndexList* list, struct sbx_SandGridDiagnostics* diag) {
+void sbx_SandGrid_solve_phase(struct sbx_SandGrid* grid, struct sbx_PhaseIndexList* list, struct sbx_SandGridDiagnostics* diag) {
   struct sbx_PhaseIndexList* temp = sbx_GrainStack_getPhase(&grid->stack, SBX_GLI_TEMP_PHASE);
 
   const uint8_t age = ++grid->age;
@@ -594,7 +602,7 @@ void sbx_SandGrid_solve_phase(sbx_SandGrid* grid, struct sbx_PhaseIndexList* lis
   sbx_PhaseIndexList_sweepEnd(list, &hole);
 }
 
-void sbx_SandGrid_island_move_phase(sbx_SandGrid* grid, struct sbx_PhaseIndexList* list, float dt) {
+void sbx_SandGrid_island_move_phase(struct sbx_SandGrid* grid, struct sbx_PhaseIndexList* list, float dt) {
   const float cellHalfSize = 0.5f;
 
   for(uint32_t i = 0; i < list->size; ++i) {
@@ -642,7 +650,7 @@ void sbx_SandGrid_island_move_phase(sbx_SandGrid* grid, struct sbx_PhaseIndexLis
   sbx_PhaseIndexList_clear(list);
 }
 
-void sbx_SandGrid_integrate(sbx_SandGrid* grid, float dt, struct sbx_SandGridDiagnostics* diag) {
+void sbx_SandGrid_integrate(struct sbx_SandGrid* grid, float dt, struct sbx_SandGridDiagnostics* diag) {
   struct sbx_GrainStack* stack = &grid->stack;
   sbx_SandGrid_integration_phase(grid, sbx_GrainStack_getPhase(stack, SBX_GLI_INTEGRATION_PHASE), dt);
   sbx_SandGrid_solve_phase(grid, sbx_GrainStack_getPhase(stack, SBX_GLI_SOLVE_PHASE), diag);
@@ -663,15 +671,15 @@ void sbx_applyImpulseIterator(const sbx_GrainIt* it) {
   }
 }
 
-void sbx_SandGrid_applyImpulse(sbx_SandGrid* grid, const clm_irect* rect, sbx_SandGridImpulseIterator it) {
+void sbx_SandGrid_applyImpulse(struct sbx_SandGrid* grid, const clm_irect* rect, sbx_SandGridImpulseIterator it) {
   clm_irect query = sbx_SandGrid_clipToGrid(grid, rect);
   sbx_iterate_grains(grid, &query, &sbx_applyImpulseIterator, &it);
 }
 
 void sbx_doQuery(const sbx_GrainIt* it) {
-  sbx_SandQueryResult** result = it->data;
+  struct sbx_SandQueryResult** result = it->data;
   struct sbx_SandGrain* grain = sbx_GrainStack_getGrainI(&it->grid->stack, it->e);
-  **result = (sbx_SandQueryResult){
+  **result = (struct sbx_SandQueryResult){
     .velocity = grain->velocity,
     .position = grain->position,
     .shape = grain->type,
@@ -682,22 +690,22 @@ void sbx_doQuery(const sbx_GrainIt* it) {
   (*result)++;
 }
 
-void sbx_SandGrid_query(sbx_SandGrid* grid, const clm_irect* rect, sbx_SandQueryResult* result) {
+void sbx_SandGrid_query(struct sbx_SandGrid* grid, const clm_irect* rect, struct sbx_SandQueryResult* result) {
   sbx_SandGrid_assertRect(grid, rect);
   sbx_iterate_grains(grid, rect, &sbx_doQuery, &result);
 }
 
-void sbx_SandGrid_queryConstraints(sbx_SandGrid* grid, uint32_t ii, struct sbx_ConstraintSlot* dst, size_t dstCount) {
+void sbx_SandGrid_queryConstraints(struct sbx_SandGrid* grid, uint32_t ii, struct sbx_ConstraintSlot* dst, size_t dstCount) {
   sbx_SandGrid_assertIIndex(grid, ii);
   sbx_GrainStack_copyConstraintSlots(&grid->stack, ii, dst, dstCount);
 }
 
-clm_irect sbx_SandGrid_clipToGrid(const sbx_SandGrid* grid, const clm_irect* toClip) {
+clm_irect sbx_SandGrid_clipToGrid(const struct sbx_SandGrid* grid, const clm_irect* toClip) {
   return clm_irect_intersect(&grid->rect, toClip);
 }
 
 struct sbx_DrawData {
-  sbx_SandGrid* grid;
+  struct sbx_SandGrid* grid;
   struct sbx_SandGridDiagnostics* diag;
   clm_byte4 islandColor;
   uint32_t islandCount;
@@ -754,7 +762,7 @@ void sbx_drawNode(struct sbx_DrawData* draw, uint32_t node) {
   }
 };
 
-void sbx_SandGrid_diagnosticUpdate(sbx_SandGrid* grid, struct sbx_SandGridDiagnostics* diag) {
+void sbx_SandGrid_diagnosticUpdate(struct sbx_SandGrid* grid, struct sbx_SandGridDiagnostics* diag) {
   struct sbx_PhaseIndexList* temp = sbx_GrainStack_getPhase(&grid->stack, SBX_GLI_TEMP_PHASE);
   struct sbx_PhaseIndexList* list = sbx_GrainStack_getPhase(&grid->stack, SBX_GLI_SOLVE_PHASE);
 
@@ -792,7 +800,7 @@ void sbx_SandGrid_diagnosticUpdate(sbx_SandGrid* grid, struct sbx_SandGridDiagno
   }
 }
 
-struct sbx_IslandQueryResult sbx_SandGrid_queryIsland(sbx_SandGrid* grid, uint32_t ii) {
+struct sbx_IslandQueryResult sbx_SandGrid_queryIsland(struct sbx_SandGrid* grid, uint32_t ii) {
   struct sbx_IslandQueryResult result = { 0 };
   if(ii >= grid->stack.internalCount) {
     return result;

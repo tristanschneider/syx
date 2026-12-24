@@ -20,7 +20,7 @@
 #include <sandbox/SandGridHistory.h>
 
 struct sbx_SelectedGrain {
-  sbx_SandQueryResult query;
+  struct sbx_SandQueryResult query;
   clm_irect area;
 };
 typedef struct sbx_SelectedGrain sbx_SelectedGrain;
@@ -60,7 +60,7 @@ struct sbx_SandGridScene {
   std_Allocator* alloc;
   sbx_Model quad;
   sbx_Renderable renderable;
-  sbx_SandGridConfig config;
+  struct sbx_SandGridConfig config;
   sbx_SandGrid* sandGrid;
   sbx_Texture texture;
   sbx_SelectedGrain selected;
@@ -72,7 +72,7 @@ struct sbx_SandGridScene {
 };
 typedef struct sbx_SandGridScene sbx_SandGridScene;
 
-sbx_SandGrid* sbx_createSandGrid(sbx_SandGrid* sandGrid, std_Allocator* alloc, sbx_SandGridConfig config) {
+sbx_SandGrid* sbx_createSandGrid(sbx_SandGrid* sandGrid, std_Allocator* alloc, struct sbx_SandGridConfig config) {
   if(sandGrid) {
     std_Allocator_dealloc(alloc, sandGrid);
   }
@@ -106,7 +106,7 @@ void sbx_SandGridScene_init(sbx_SceneInitArgs* args) {
   self->texture = sbx_Renderer_createTexture(args->renderer);
   sbx_Renderer_setRenderableTexture(args->renderer, self->renderable, self->texture);
 
-  self->config = (sbx_SandGridConfig){
+  self->config = (struct sbx_SandGridConfig){
     .width = 100,
     .height = 100,
     .gravity = clm_vec2_ctor(0, -10.f)
@@ -198,12 +198,12 @@ clm_irect sbx_getMouseRect(sbx_SandGridScene* scene, sbx_Renderer* renderer) {
 
 void sbx_tryInsertAtMouse(sbx_SandGridScene* scene, clm_irect mouseRect) {
   if(sbx_SandGrid_isValidRect(scene->sandGrid, &mouseRect)) {
-    sbx_SandGridGrain grain = {
+    struct sbx_SandGridGrain grain = {
       .mass = 1,
       .shape = { SBX_GT_GRAIN },
       .color = clm_byte4_ctor(255, 0, 0, 0)
     };
-    sbx_SandGrid_insert(&(sbx_SandGridInsertOps){
+    sbx_SandGrid_insert(&(struct sbx_SandGridInsertOps){
       .grid = scene->sandGrid,
       .grains = &grain,
       .grainCount = 1,
@@ -325,14 +325,14 @@ void sbx_SandGridScene_reset(sbx_SandGridScene* scene) {
   clm_irect rect = clm_irect_limits();
   rect = sbx_SandGrid_clipToGrid(scene->sandGrid, &rect);
 
-  sbx_SandGrid_insert(&(sbx_SandGridInsertOps){
+  sbx_SandGrid_insert(&(struct sbx_SandGridInsertOps){
     .grid = scene->sandGrid,
     .mode = SBX_SGI_REPLACE,
     .rect = &rect,
   });
 }
 
-const char* sbx_grainTypeToString(sbx_GrainType type) {
+const char* sbx_grainTypeToString(enum sbx_GrainType type) {
   switch(type) {
     case SBX_GT_GRAIN: return "grain";
     case SBX_GT_STATIC: return "static";
@@ -347,7 +347,7 @@ void sbx_drawSelected(sbx_SceneFrameArgs* args) {
   if(!sbx_SandGrid_isValidRect(scene->sandGrid, &scene->selected.area)) {
     return;
   }
-  sbx_SandQueryResult* q = &scene->selected.query;
+  struct sbx_SandQueryResult* q = &scene->selected.query;
 
   //Display query data
   nkx_label_format(ctx, "Type: %s", sbx_grainTypeToString(q->shape.type), 0);
