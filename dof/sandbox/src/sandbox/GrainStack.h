@@ -147,6 +147,7 @@ void sbx_PhaseIndexList_pushBack(struct sbx_PhaseIndexList* list, uint32_t value
 void sbx_PhaseIndexList_swapRemove(struct sbx_PhaseIndexList* list, uint32_t index);
 void sbx_PhaseIndexList_clear(struct sbx_PhaseIndexList* list);
 void sbx_PhaseIndexList_eraseValue(struct sbx_PhaseIndexList* list, uint32_t value);
+bool sbx_PhaseIndexList_contains(struct sbx_PhaseIndexList* list, uint32_t value);
 //Iterate over the list while removing elements along the way
 //Each iteration moves elements into a previously created hole
 void sbx_PhaseIndexList_sweepBegin(uint32_t* hole);

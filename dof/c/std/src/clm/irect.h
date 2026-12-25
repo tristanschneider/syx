@@ -27,6 +27,18 @@ inline clm_irect clm_irect_fromMinSize(int minX, int minY, int sizeX, int sizeY)
   return result;
 }
 
+inline clm_irect clm_irect_fromPoint(int minX, int minY) {
+  return clm_irect_fromMinSize(minX, minY, 1, 1);
+}
+
+inline int32_t clm_irect_width(const clm_irect* rect) {
+  return rect->maxX - rect->minX;
+}
+
+inline int32_t clm_irect_height(const clm_irect* rect) {
+  return rect->maxY - rect->minY;
+}
+
 inline clm_irect clm_irect_limits() {
   return clm_irect_fromMinMax(INT32_MIN, INT32_MIN, INT32_MAX, INT32_MAX);
 }
@@ -36,11 +48,18 @@ inline clm_irect clm_irect_zero() {
 }
 
 inline int32_t clm_irect_area(const clm_irect* rect) {
-  return (rect->maxX - rect->minX) * (rect->maxY - rect->minY);
+  return clm_irect_width(rect) * clm_irect_height(rect);
 }
 
 inline bool clm_irect_eq(const clm_irect* a, const clm_irect* b) {
   return memcmp(a, b, sizeof(clm_irect)) == 0;
+}
+
+inline bool clm_irect_containsXY(const clm_irect* rect, int32_t x, int32_t y) {
+  return rect->minX >= x
+    && rect->maxX <= x
+    && rect->minY >= y
+    && rect->maxY <= y;
 }
 
 //Returns a rect containing the common area between the two (intersect)

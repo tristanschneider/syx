@@ -433,7 +433,6 @@ void sbx_GrainStack_setGrainI(
   *sbx_GrainStack_getColorU(stack, sbx_GrainStack_itou(stack, ii)) = sbx_GrainStack_isVacant(stack, ii) ? *clearColor : *color;
 }
 
-
 void sbx_PhaseIndexList_pushBack(struct sbx_PhaseIndexList* list, uint32_t value) {
   list->array[list->size++] = value;
 }
@@ -456,6 +455,15 @@ void sbx_PhaseIndexList_eraseValue(struct sbx_PhaseIndexList* list, uint32_t val
       return;
     }
   }
+}
+
+bool sbx_PhaseIndexList_contains(struct sbx_PhaseIndexList* list, uint32_t value) {
+  for(uint32_t i = 0; i < list->size; ++i) {
+    if(list->array[i] == value) {
+      return true;
+    }
+  }
+  return false;
 }
 
 void sbx_PhaseIndexList_sweepBegin(uint32_t* hole) {

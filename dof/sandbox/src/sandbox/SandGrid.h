@@ -71,6 +71,12 @@ struct sbx_SandGridInsertOps {
   bool generateID;
 };
 
+struct sbx_SandGridMoveOps {
+  struct sbx_SandGrid* grid;
+  enum sbx_SandGridInsertMode mode;
+  clm_irect src, dst;
+};
+
 //Allocates a block of memory that can be freed with the provided allocator
 struct sbx_SandGrid* sbx_SandGrid_ctor(std_Allocator* alloc, struct sbx_SandGridConfig config);
 //Writes the required size to `sizeInOut` and copies src to dst if input size was big enough and dst is provided
@@ -78,6 +84,7 @@ void sbx_SandGrid_copy(const struct sbx_SandGrid* src, struct sbx_SandGrid* dst,
 size_t sbx_SandGrid_sizeBytes(const struct sbx_SandGrid* grid);
 
 bool sbx_SandGrid_insert(const struct sbx_SandGridInsertOps* ops);
+bool sbx_SandGrid_move(const struct sbx_SandGridMoveOps* ops);
 
 //Integrate the area of the grid specified by rect. Use clm_irect_limits to integrate the entire grid.
 void sbx_SandGrid_integrate(struct sbx_SandGrid* grid, float dt, struct sbx_SandGridDiagnostics* diag);

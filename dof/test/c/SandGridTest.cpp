@@ -93,6 +93,20 @@ namespace Test {
       sbx_SandGrid_insert(&ops);
     }
 
+    bool move(int srcX, int srcY, int dstX, int dstY) {
+      sbx_SandGridMoveOps ops{
+        .grid = grid,
+        .mode = SBX_SGI_TRY,
+        .src = clm_irect_fromPoint(srcX, srcY),
+        .dst = clm_irect_fromPoint(dstX, dstY)
+      };
+      return sbx_SandGrid_move(&ops);
+    }
+
+    void assertMove(int srcX, int srcY, int dstX, int dstY) {
+      Assert::IsTrue(move(srcX, srcY, dstX, dstY));
+    }
+
     void integrate() {
       //clm_irect rect = clm_irect_limits();
       //sbx_SandGrid_integrate(grid, &rect, 1.f);
@@ -176,12 +190,26 @@ namespace Test {
       //Assert::AreEqual(makeGrid(ex).str(), grid.str());
     }
 
+    TEST_METHOD(Move) {
+      TestGrid grid{ 2, 2 };
+      grid.set(1, 0, 1);
+      grid.assertMove(1, 0, 1, 1);
+      uint8_t ex[2][2] = { 0 };
+      ex[1][1] = 1;
+
+      Assert::AreEqual(makeGrid(ex).str(), grid.str());
+    }
+
     TEST_METHOD(IDMapping) {
       TestGrid grid{ 2, 2 };
       grid.set(0, 1, 1, true);
       grid.getOrAssertID(0, 1);
       grid.assertNoID(1, 1);
-      //TODO: move and ensure mapping remains correct
+
+      //Move then validate that mappings moved
+      grid.assertMove(0, 1, 0, 0);
+      grid.assertNoID(0, 1);
+      grid.getOrAssertID(0, 0);
     }
   };
 }
